@@ -7,6 +7,16 @@ import { SCOPES } from './src/lib/presentation.js';
 const catalogName = /^catalog-[0-9a-f]{64}\.json$/;
 const browseAsset = /^(reader|ranking|browse)-[0-9a-f]{64}\.json\.gz$/;
 
+export function boundedBrowseRows(items) {
+  const rows = items.map(card => browseCardFields.map(field => card[field]));
+  for (const count of [100, 50, 40, 20]) {
+    const prefix = rows.slice(0, count);
+    const encoded = Buffer.from(JSON.stringify(prefix));
+    if (encoded.length <= 32 * 1024 && gzipSync(encoded).length <= 8 * 1024) return prefix;
+  }
+  return undefined;
+}
+
 // Build from the same verified, paginated reader used by the browser. The
 // static site may be installed without any snapshot, or with a legacy reader.
 export async function buildPublicationOrder(directory) {
@@ -35,23 +45,19 @@ export async function buildPublicationOrder(directory) {
       return new Response(await readFile(new URL(name, directory)));
     },
   });
-  const first = await store.call('papers', { size: 20, sort: 'publication_desc' });
-  const rows = first.items.map(card => browseCardFields.map(field => card[field]));
-  const encoded = Buffer.from(JSON.stringify(rows));
-  const index = { revision: store.getState().revision };
-  if (encoded.length <= 32 * 1024 && gzipSync(encoded).length <= 4 * 1024) index.rows = rows;
+  const first = await store.call('papers', { size: 100, sort: 'publication_desc' });
+  const index = { revision: store.getState().revision, rows: boundedBrowseRows(first.items) };
   // New exports already contain the directory order. Older v10 snapshots
   // need that order in the build as well to skip the full-library ranking.
   if (!readRanking) return index;
   const directions = await store.call('directions');
   const scopes = [
-    ...SCOPES.map(({ level, type }) => ({ level, type })),
+    ...SCOPES.filter(scope => scope.level).map(({ level, type }) => ({ level, type })),
     ...directions.items.map(({ code }) => ({ direction: code })),
   ];
-  const pages = [];
+  const pages = [{ total: first.total, ids: first.items.map(paper => paper.id) }];
   for (const scope of scopes) {
-    const size = scope.level || scope.direction ? 50 : 100;
-    const page = await store.call('papers', { ...scope, size, sort: 'publication_desc' });
+    const page = await store.call('papers', { ...scope, size: 50, sort: 'publication_desc' });
     pages.push({ ...scope, total: page.total, ids: page.items.map(paper => paper.id) });
   }
   return { ...index, pages };
