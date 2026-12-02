@@ -267,6 +267,36 @@ def test_search_sort_and_pagination_have_stable_id_tiebreak(client, api_catalog,
         assert [item["id"] for item in default["items"]] == expected
 
 
+@pytest.mark.parametrize("scope", [{}, {"level": "B", "type": "journal"}, {"direction": "agent"}, {"venue": "EMPTY"}])
+def test_explorer_facets_equal_dashboard_without_evaluating_link_metrics(client, api_catalog, scope, monkeypatch):
+    from app.api.routers import stats
+
+    full = client.get("/api/stats/dashboard", params=scope).json()
+    def unexpected_links(db):
+        raise AssertionError("Explorer queried unused link metrics")
+
+    monkeypatch.setattr(stats, "has_oa_link", unexpected_links)
+    response = client.get("/api/stats/dashboard", params={**scope, "facets_only": True})
+    assert response.status_code == 200
+    assert response.json() == {key: full[key] for key in ("annual", "venues", "configured_venues", "directions")}
+
+
+def test_explorer_facets_evaluate_paper_admission_once(client, sample_paper, monkeypatch):
+    from app.services import publication_admission
+
+    eligible = publication_admission._eligible_metadata
+    calls = []
+
+    def count_checks(*metadata):
+        calls.append(metadata[0])
+        return eligible(*metadata)
+
+    monkeypatch.setattr(publication_admission, "_eligible_metadata", count_checks)
+    response = client.get("/api/stats/dashboard", params={"facets_only": True})
+    assert response.status_code == 200
+    assert calls == [sample_paper.title]
+
+
 def test_dashboard_zero_data_and_year_semantics(client):
     before = datetime.now(timezone.utc)
     response = client.get("/api/stats/dashboard")

@@ -27,6 +27,10 @@ REPOSITORY_HOSTS = {
     "semanticscholar.org",
     "www.semanticscholar.org",
 }
+_NONRESEARCH_HEADINGS = {"preface", "foreword", "acknowledgments", "acknowledgements"}
+_EDITION_PREFACE = re.compile(r"[:：]\s*(?:preface|foreword)\s*$", re.IGNORECASE)
+_CODE_REPOSITORY_DOI = re.compile(r"https://doi\.org/10\.1287/ijoc\..+\.cd", re.IGNORECASE)
+_DBLP_KEY = re.compile(r"(?:conf|journals)/[A-Za-z0-9._/-]+")
 
 
 def nonresearch_title(title):
@@ -34,10 +38,8 @@ def nonresearch_title(title):
     return (
         not normalized
         or is_noise_title(normalized)
-        or normalized in {"preface", "foreword", "acknowledgments", "acknowledgements"}
-        or bool(
-            re.search(r"[:：]\s*(?:preface|foreword)\s*$", title or "", re.IGNORECASE)
-        )
+        or normalized in _NONRESEARCH_HEADINGS
+        or (normalized.endswith(("preface", "foreword")) and bool(_EDITION_PREFACE.search(title)))
     )
 
 
@@ -45,9 +47,7 @@ def formal_reference(doi, publisher_key, dblp_key, stream):
     doi_link = doi_url(doi)
     # INFORMS JoC assigns distinct .cd DOIs to code/data repositories, sometimes
     # using the research article title. They are not a second research paper.
-    if doi_link and re.fullmatch(
-        r"https://doi\.org/10\.1287/ijoc\..+\.cd", doi_link, re.IGNORECASE
-    ):
+    if doi_link and doi_link.endswith(".cd") and _CODE_REPOSITORY_DOI.fullmatch(doi_link):
         return None
     if doi_link and not doi_link.removeprefix("https://doi.org/").startswith(
         REPOSITORY_PREFIXES
@@ -68,7 +68,7 @@ def formal_reference(doi, publisher_key, dblp_key, stream):
         isinstance(dblp_key, str)
         and isinstance(stream, str)
         and dblp_key.startswith(stream + "/")
-        and re.fullmatch(r"(?:conf|journals)/[A-Za-z0-9._/-]+", dblp_key)
+        and _DBLP_KEY.fullmatch(dblp_key)
         and all(part not in {"", ".", ".."} for part in dblp_key.split("/"))
     ):
         return "https://dblp.org/rec/" + dblp_key

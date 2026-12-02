@@ -4,9 +4,75 @@ import pytest
 from sqlalchemy import event
 
 from app.api.filtering import PaperFilters
+from app.api.routers.papers import list_papers
 from app.api.routers.search import _build_match_expr, search
 from app.cleaning import normalize_title
 from app.models import Paper, PaperDirection
+
+
+def test_browse_counts_and_pages_with_one_admission_pass(db, sample_paper, monkeypatch):
+    from app.services import publication_admission
+
+    original = publication_admission._eligible_metadata
+    checked = []
+
+    def eligible(*metadata):
+        checked.append(metadata)
+        return original(*metadata)
+
+    monkeypatch.setattr(publication_admission, "_eligible_metadata", eligible)
+    result = list_papers(filters=PaperFilters(), page=1, size=1, db=db)
+    assert result["total"] == 1
+    assert [item["id"] for item in result["items"]] == [sample_paper.id]
+    assert len(checked) == 1
+
+    past_end = list_papers(filters=PaperFilters(), page=2, size=1, db=db)
+    assert past_end["total"] == 1
+    assert past_end["items"] == []
+
+
+def test_adjacent_browse_pages_share_only_ranked_ids(db, api_catalog, engine):
+    rankings = []
+
+    def capture(_conn, _cursor, sql, _params, _context, _many):
+        if "count(*) OVER" in sql:
+            rankings.append(sql)
+
+    event.listen(engine, "before_cursor_execute", capture)
+    try:
+        for page, size, expected in ((1, 1, [71]), (2, 1, [11]), (1, 2, [71, 11]), (3, 2, [])):
+            result = list_papers(filters=PaperFilters(year=2024), sort="year_desc", page=page, size=size, db=db)
+            assert result["total"] == 2
+            assert [item["id"] for item in result["items"]] == expected
+    finally:
+        event.remove(engine, "before_cursor_execute", capture)
+    assert len(rankings) == 1
+
+
+def test_browse_window_observes_another_connections_commit(db, session_factory, sample_paper):
+    def read():
+        return list_papers(filters=PaperFilters(), page=1, size=20, db=db)
+
+    assert read()["total"] == 1
+    with session_factory() as writer:
+        writer.connection().exec_driver_sql("UPDATE papers SET venue_confirmed=0 WHERE id=?", (sample_paper.id,))
+        writer.commit()
+    assert read()["items"] == []
+    assert read()["total"] == 0
+
+
+def test_browse_window_does_not_keep_rolled_back_changes(db, sample_paper):
+    def read():
+        return list_papers(filters=PaperFilters(), page=1, size=20, db=db)["total"]
+
+    assert read() == 1
+    sample_paper.venue_confirmed = 0
+    assert read() == 0
+    db.rollback()
+    assert read() == 1
+    sample_paper.venue_confirmed = 0
+    db.commit()
+    assert read() == 0
 
 
 @pytest.mark.parametrize("mode", ["auto", "keywords", "fuzzy", "exact"])
@@ -118,8 +184,11 @@ def test_search_does_not_restart_fts_for_each_candidate(db, engine, sample_paper
     assert result["items"][0]["id"] == sample_paper.id
     assert statements
     for sql, parameters in statements:
-        plan = db.connection().exec_driver_sql("EXPLAIN QUERY PLAN " + sql, parameters)
-        assert not any("CORRELATED SCALAR SUBQUERY" in row[3] for row in plan), (
+        plan = [row[3] for row in db.connection().exec_driver_sql("EXPLAIN QUERY PLAN " + sql, parameters)]
+        assert sum("SCAN paper_titles_fts " in step for step in plan) == 1, (
+            "Candidate collection and title priority must share the normalized title postings"
+        )
+        assert not any("CORRELATED SCALAR SUBQUERY" in step for step in plan), (
             "Per-candidate FTS cursors recompute corpus statistics and make broad searches quadratic"
         )
 

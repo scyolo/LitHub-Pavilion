@@ -1,6 +1,7 @@
 """Revision-bound compressed indexes and on-demand original paper details."""
 import gzip
 import hashlib
+import heapq
 import io
 import json
 import re
@@ -157,7 +158,8 @@ def decode_compressed_asset(content, entry):
     return raw
 
 
-def build_reader_assets(directory: Path, manifest: dict, *, write=True, version=3, browse_chunk_size=128) -> dict:
+def build_reader_assets(directory: Path, manifest: dict, *, write=True, version=3, browse_chunk_size=128,
+                        publication_catalog=None) -> dict:
     from app.services.snapshot import MAX_FILE_BYTES, _atomic_write, _json_bytes, _load_entry
 
     directory = Path(directory)
@@ -174,6 +176,16 @@ def build_reader_assets(directory: Path, manifest: dict, *, write=True, version=
         page_size = max(browse_chunk_size, (manifest["paper_count"] + 4095) // 4096)
         index["browse_chunk_size"] = page_size
     pending = []
+    if publication_catalog is not None:
+        from app.publication import publication_sort_key
+
+        venue_scopes = {v['abbr']: (v['level'], v['type'], '') for v in publication_catalog['venues']}
+        all_scope = ('', '', '')
+        scopes = [all_scope]
+        scopes.extend((level, kind, '') for level in ('A', 'B') for kind in ('conf', 'journal'))
+        scopes.extend(('', '', d['code']) for d in publication_catalog['directions'] if d['enabled'])
+        newest = {scope: [] for scope in scopes}
+        totals = dict.fromkeys(scopes, 0)
 
     def emit(prefix, content, count):
         if len(content) > MAX_FILE_BYTES:
@@ -208,6 +220,17 @@ def build_reader_assets(directory: Path, manifest: dict, *, write=True, version=
 
     for entry in manifest["chunks"]:
         rows, _ = _load_entry(directory, entry, "papers")
+        if publication_catalog is not None:
+            for paper in rows:
+                rank = (publication_sort_key(paper), paper['id'])
+                topics = [('', '', code) for code in set(paper['directions']) if ('', '', code) in newest]
+                for scope in [all_scope, venue_scopes[paper['venue']], *topics]:
+                    totals[scope] += 1
+                    heap = newest[scope]
+                    if len(heap) < (100 if scope == all_scope else 50):
+                        heapq.heappush(heap, rank)
+                    elif rank > heap[0]:
+                        heapq.heapreplace(heap, rank)
         content = (directory / entry["path"]).read_bytes()
         compressed = emit("compressed", content, len(rows))
         index["details"].append({
@@ -227,6 +250,12 @@ def build_reader_assets(directory: Path, manifest: dict, *, write=True, version=
             pending = []
     if pending:
         write_browse(pending)
+    if publication_catalog is not None:
+        index['publication_pages'] = [
+            {**{key: value for key, value in zip(('level', 'type', 'direction'), scope) if value},
+             'total': totals[scope], 'ids': [pid for _, pid in sorted(newest[scope], reverse=True)]}
+            for scope in scopes
+        ]
     if version >= 5:
         from app.services.snapshot_ranking import build_ranking_assets
         index["ranking"] = build_ranking_assets(directory, manifest, emit, version=2 if version >= 9 else 1)
@@ -256,7 +285,7 @@ def ensure_snapshot_reader(directory: Path, manifest: dict) -> dict:
     from app.services.snapshot import _json_bytes, _load_entry, _write_content, manifest_revision
 
     catalog, _ = _load_entry(directory, manifest["catalog"], "catalog")
-    catalog["reader"] = build_reader_assets(directory, manifest, version=10)
+    catalog["reader"] = build_reader_assets(directory, manifest, version=10, publication_catalog=catalog)
     upgraded = {**manifest, "catalog": _write_content(directory, "catalog", _json_bytes(catalog))}
     upgraded["revision"] = manifest_revision(upgraded)
     return upgraded

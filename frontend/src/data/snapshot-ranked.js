@@ -12,7 +12,7 @@ const invalid = () => readerError("分页索引校验失败，请重新发布快
 
 // Search postings supply global DF/TF and title positions. Filtering/sorting
 // needs only compact numeric rows, never every candidate's display card.
-export function createRankedReader({ descriptor, manifest, catalog, batches, cardBatches = batches, cards, chunk, bucket, selectedEntries, downloadAuthorDirectory,lookupEntries }) {
+export function createRankedReader({ descriptor, manifest, catalog, batches, cardBatches = batches, cards, chunk, bucket, selectedEntries, downloadAuthorDirectory,lookupEntries, publishedPages, publishedCards }) {
   const ranking = descriptor.ranking, venues = new Map(catalog.venues.map(v => [v.abbr, v]));
   const conferenceScope = createConferenceScope(catalog);
   if (![1,2].includes(ranking?.version) || !Array.isArray(ranking.parts) || ranking.parts.length > 4096
@@ -35,8 +35,7 @@ export function createRankedReader({ descriptor, manifest, catalog, batches, car
     const terms=prepared?.anchorTerms;
     if(!descriptor.search.hints||!terms?.length||!prepared.ids.size)return new Map();
     return cardHints.run(JSON.stringify([...terms].sort()),async shared=>{
-      const keys=new Set(await Promise.all(terms.map(term=>bucket(term,3))));
-      const groups=await batches(await lookupEntries('hints',keys,shared,terms),shared);
+      const groups=await batches(await lookupEntries('hints',terms,shared),shared);
       const result=new Map();
       let sharedCards;
       if(groups.some(group=>group?.[0]==='$cards')) {
@@ -51,7 +50,14 @@ export function createRankedReader({ descriptor, manifest, catalog, batches, car
         if(group[0]==='$cards')continue;
         if(!Array.isArray(group)||group.length!==2||typeof group[0]!=='string'||!Array.isArray(group[1]))throw invalid();
         if(!terms.includes(group[0]))continue;
-        const selected=sharedCards?group[1].map(id=>{const card=sharedCards.get(id);if(!card)throw invalid();return card;}):cards(group[1]);
+        // Direct hints carry inline rows, while bucket hints share a card dictionary.
+        const selected = sharedCards && !Array.isArray(group[1][0])
+          ? group[1].map(id => {
+            const card = sharedCards.get(id);
+            if (!card) throw invalid();
+            return card;
+          })
+          : cards(group[1]);
         for(const card of selected) {
           const previous=result.get(card.id);
           if(previous&&JSON.stringify(previous)!==JSON.stringify(card))throw invalid();
@@ -74,8 +80,7 @@ export function createRankedReader({ descriptor, manifest, catalog, batches, car
     const terms=prepared.anchorTerms;
     if(!descriptor.search.metadata || !terms?.length)return rankRows(prepared.ids,filters,context);
     const ranks=await candidateRanks.run(JSON.stringify([...terms].sort()),async shared=>{
-      const keys=new Set(await Promise.all(terms.map(term=>bucket(term,3))));
-      const groups=await batches(await lookupEntries('metadata',keys,shared,terms),shared);
+      const groups=await batches(await lookupEntries('metadata',terms,shared),shared);
       const result=new Map();
       for(const group of groups) {
         if(!Array.isArray(group)||group.length!==2||typeof group[0]!=='string')throw invalid();
@@ -247,7 +252,7 @@ export function createRankedReader({ descriptor, manifest, catalog, batches, car
       && (!filters.queryTopic || row[6].some(d=>ranking.directions[d]===filters.queryTopic));
   }
   async function titleMatches(title, context) {
-    const rows = await batches(await lookupEntries('titles',new Set([await bucket(title)]),context), context);
+    const rows = await batches(await lookupEntries('titles',[title],context), context);
     if (rows.some(row => !Array.isArray(row) || row.length !== 2 || typeof row[0] !== 'string'
         || !Number.isSafeInteger(row[1]) || row[1] < 1)) throw invalid();
     return new Set(rows.filter(row => row[0] === title).map(row => row[1]));
@@ -264,8 +269,19 @@ export function createRankedReader({ descriptor, manifest, catalog, batches, car
       tokenGroups = expandTokens(tokens, terms, 4, title.match(/[a-z0-9]+/g) || []);
     }
     const expanded = [...new Set(tokenGroups.flat())];
-    const keys = new Set(await Promise.all(expanded.map(t => bucket(t, 3))));
-    let rows = await batches(await lookupEntries('terms',keys,context,expanded), context);
+    const postings = lookupEntries('terms', expanded, context).then(entries => batches(entries, context));
+    // A strict single term is its own ranking anchor. Its direct files contain
+    // only this term, so start these two reads without speculating on hash neighbors.
+    let rows;
+    if (!fuzzy && expanded.length === 1 && descriptor.search.metadata) {
+      const companions = ['metadata', 'hints'].filter(section => descriptor.search[section]);
+      [rows] = await Promise.all([postings, ...companions.map(async section => {
+        const entries = await lookupEntries(section, expanded, context, true);
+        await Promise.all(entries.map(entry => chunk(entry, context)));
+      })]);
+    } else {
+      rows = await postings;
+    }
     if (descriptor.search.version >= 5) rows = decodePostingGroups(rows);
     return { tokenGroups, expanded, rows };
   }
@@ -339,6 +355,27 @@ export function createRankedReader({ descriptor, manifest, catalog, batches, car
     const key=JSON.stringify([params.q,params.match==='exact',fuzzy]);
     return queries.run(key, shared => prepare(params, fuzzy, shared), context);
   }
+  function publishedPage(params, filters, offset, end) {
+    if (!publishedPages || filters.sort !== 'publication_desc' || !Object.entries(params).every(([key, value]) =>
+      value === '' || value == null || ['page', 'size', 'sort', 'level', 'type', 'direction'].includes(key)
+      || key === 'match' && value === 'auto')) return null;
+    const page = publishedPages.find(scope => (scope.level || '') === (filters.level || '')
+      && (scope.type || '') === (filters.type || '') && (scope.direction || '') === filters.directions.join(','));
+    if (!page || Math.min(end, page.total) > page.ids.length) return null;
+    return { total: page.total, ids: page.ids.slice(offset, end) };
+  }
+  async function pageCards(ids, hints, context) {
+    const missing = new Set(ids.filter(id => !hints.has(id)));
+    const sorted = [...missing].sort((a, b) => a - b);
+    const rows = missing.size ? await cardBatches(descriptor.browse.filter(part => overlaps(part, sorted)), context) : [];
+    const loaded = cards(rows.filter(row => missing.has(row[0])));
+    const byId = new Map(loaded.map(card => [card.id, card]));
+    if (byId.size !== missing.size || loaded.length !== missing.size) throw invalid();
+    return ids.map(id => {
+      const { abstract, authors, direction_details, ...card } = hints.get(id) || byId.get(id);
+      return card;
+    });
+  }
   return {async call(method, params={}, context={}){
     throwIfAborted(context.signal);
     if (method === 'search') params = acceptedTitleParams(catalog, params);
@@ -348,6 +385,12 @@ export function createRankedReader({ descriptor, manifest, catalog, batches, car
     filters.queryTopic=selectedTopic?.code || null;
     if((selectedTopic || authorSearch)&&filters.sort==='relevance')filters.sort='publication_desc';
     const { page: pageNumber, size: pageSize, ...scope } = filters;
+    const offset = (pageNumber - 1) * pageSize, end = pageNumber * pageSize;
+    const initial = !isSearch && publishedPage(params, filters, offset, end);
+    if (initial) {
+      const items = await pageCards(initial.ids, publishedCards, context);
+      return { total: initial.total, page: pageNumber, size: pageSize, items };
+    }
     const key = JSON.stringify([method, mode, scope]);
     const { rows, prepared, hints } = await ordered.run(key, async shared => {
       let prepared=authorSearch ? await authorMatches(params.q, shared) : selectedTopic?{mode:'topic',expansions:[]}:isSearch?await query(params,mode==='fuzzy',shared):null;
@@ -360,7 +403,7 @@ export function createRankedReader({ descriptor, manifest, catalog, batches, car
       return { rows, prepared, hints };
     }, context);
     throwIfAborted(context.signal);
-    const page=rows.slice((filters.page-1)*filters.size,filters.page*filters.size),ids=new Set(page.map(row=>row[0])),sorted=[...ids].sort((a,b)=>a-b);
+    const page=rows.slice(offset,end);
     for(const row of page) {
       const hinted=hints.get(row[0]);
       if(hinted&&(hinted.venue!==ranking.venues[row[1]]||Number(hinted.year)!==row[2]
@@ -368,13 +411,8 @@ export function createRankedReader({ descriptor, manifest, catalog, batches, car
         ||(hinted.citation_count||0)!==row[5]||hinted.pdf_status!==ranking.pdf_statuses[row[7]]
         ||Number(Boolean(hinted.oa_url))!==row[8]||typeof hinted.title!=='string'))throw invalid();
     }
-    const missing=[...ids].filter(id=>!hints.has(id)).sort((a,b)=>a-b),missingIds=new Set(missing);
-    const entries=descriptor.browse.filter(p=>overlaps(p,missing));
-    const loaded=cards((await cardBatches(entries, context)).filter(row=>missingIds.has(row[0]))),byId=new Map(loaded.map(row=>[row.id,row]));
-    if(byId.size!==missingIds.size||loaded.length!==missingIds.size)throw invalid();
-    for(const id of ids)if(hints.has(id))byId.set(id,hints.get(id));
-    if(byId.size!==ids.size)throw invalid();
-    const items=page.map(row=>{const {abstract,authors,direction_details,...card}=byId.get(row[0]);return isSearch?{...card,score:selectedTopic || authorSearch?0:Number(prepared.scores.get(row[0]).toFixed(4)), ...(authorSearch ? {matched_authors: prepared.namesById.get(row[0])} : {})}:card;});
+    const loaded = await pageCards(page.map(row => row[0]), hints, context);
+    const items = isSearch ? loaded.map(card => ({...card, score: selectedTopic || authorSearch ? 0 : Number(prepared.scores.get(card.id).toFixed(4)), ...(authorSearch ? {matched_authors: prepared.namesById.get(card.id)} : {})})) : loaded;
     const result = {total:rows.length,page:filters.page,size:filters.size,...(isSearch?{match_mode:prepared.mode,query_expansions:prepared.expansions}:{}),...(authorSearch ? {effective_sort: filters.sort} : {}),...(selectedTopic?{query_topic:{code:selectedTopic.code,name:selectedTopic.name},effective_sort:filters.sort}:{}),items};
     return attachAcceptedReferences(catalog, result, isSearch ? params.q : '', params);
   }};

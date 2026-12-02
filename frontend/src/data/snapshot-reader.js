@@ -8,10 +8,31 @@ import { acceptedTitleParams, validateAcceptedReferences } from './accepted-publ
 import { createSnapshotEngine, normalizedTitle, queryTokens, parseParams, readerError } from "./snapshot-engine.js";
 import { unpackDescriptor } from './compact-index.js';
 
-const fields = ["id", "title", "venue", "year", "publication_date", "created_at", "citation_count", "directions", "venue_confirmed", "doi", "official_url", "oa_url", "first_author", "authors_count", "pdf_status", "pdf_source"];
+export const browseCardFields = ["id", "title", "venue", "year", "publication_date", "created_at", "citation_count", "directions", "venue_confirmed", "doi", "official_url", "oa_url", "first_author", "authors_count", "pdf_status", "pdf_source"];
 const invalid = () => readerError("轻量索引校验失败，请重新发布快照", 503, "INVALID_SNAPSHOT");
 
-export function createLazyReader({ manifest, catalog, download, onProgress = () => {} }) {
+const buildOrder = typeof __SNAPSHOT_PUBLICATION_ORDER__ === 'undefined' ? null : __SNAPSHOT_PUBLICATION_ORDER__;
+
+function checkPublishedPages(pages, catalog, paperCount) {
+  const directions = new Set(catalog.directions.filter(d => d.enabled).map(d => d.code));
+  const directoryKeys = new Set([JSON.stringify(['', '', ''])]);
+  for (const level of ['A', 'B']) for (const type of ['conf', 'journal']) directoryKeys.add(JSON.stringify([level, type, '']));
+  for (const code of directions) directoryKeys.add(JSON.stringify(['', '', code]));
+  if (!Array.isArray(pages) || pages.length !== directoryKeys.size) throw invalid();
+  for (const page of pages) {
+    if (!page || typeof page !== 'object') throw invalid();
+    const { level = '', type = '', direction = '', total, ids } = page;
+    const all = !level && !type && !direction;
+    const scope = JSON.stringify([level, type, direction]);
+    if (!directoryKeys.delete(scope) || !Number.isSafeInteger(total) || total < 0 || total > paperCount
+        || (all && total !== paperCount)
+        || !Array.isArray(ids) || ids.length !== Math.min(total, all ? 100 : 50)
+        || ids.some(id => !Number.isSafeInteger(id) || id < 1) || new Set(ids).size !== ids.length) throw invalid();
+  }
+  return pages;
+}
+
+export function createLazyReader({ manifest, catalog, download, onProgress = () => {}, publicationOrder = buildOrder }) {
   const descriptor = catalog.reader;
   if (!descriptor || typeof DecompressionStream === "undefined") return null;
   if ([4, 6, 8, 10].includes(descriptor.version)) {
@@ -23,14 +44,14 @@ export function createLazyReader({ manifest, catalog, download, onProgress = () 
         let { data } = await download(entry.path, entry.sha256, "force-cache", undefined, shared.signal, shared.onProgress);
         if(descriptor.version===10)data=unpackDescriptor(data);
         if (data?.version !== descriptor.version - 1 || data.paper_count !== manifest.paper_count) throw invalid();
-        return createLazyReader({ manifest, catalog: { ...catalog, reader: data }, download, onProgress });
+        return createLazyReader({ manifest, catalog: { ...catalog, reader: data }, download, onProgress, publicationOrder });
       }, context);
       throwIfAborted(context.signal);
       return reader.call(method, params, context);
     } };
   }
 
-  if (![1, 2, 3, 5, 7, 9].includes(descriptor.version) || descriptor.paper_count !== manifest.paper_count || JSON.stringify(descriptor.fields) !== JSON.stringify(fields) || !Array.isArray(descriptor.browse) || !Array.isArray(descriptor.details) || descriptor.details.length !== manifest.chunks.length) throw invalid();
+  if (![1, 2, 3, 5, 7, 9].includes(descriptor.version) || descriptor.paper_count !== manifest.paper_count || JSON.stringify(descriptor.fields) !== JSON.stringify(browseCardFields) || !Array.isArray(descriptor.browse) || !Array.isArray(descriptor.details) || descriptor.details.length !== manifest.chunks.length) throw invalid();
   for (const [entries, prefix] of [[descriptor.browse, "browse"], [descriptor.details, "compressed"]]) {
     if (entries.length > 4096 || entries.reduce((sum, entry) => sum + entry.count, 0) !== manifest.paper_count) throw invalid();
     entries.forEach((entry, index) => {
@@ -111,17 +132,9 @@ export function createLazyReader({ manifest, catalog, download, onProgress = () 
   const scopedBrowsing = createSharedTasks({ maxCached: 2 });
   const legacySearches = createSharedTasks({ maxCached: 1 });
   const searchLookups = createSharedTasks({maxCached:16});
-  async function lookupEntries(section,keys,context,tokens) {
-    const direct=descriptor.search.direct;
-    if(tokens?.length&&direct&&tokens.every(token=>direct[token]?.[section]))return tokens.flatMap(token=>direct[token][section]);
-    const lookup=descriptor.search.lookup;
-    if(!lookup) {
-      const table=section==='terms'||section==='titles'?descriptor.search[section]:descriptor.search[section]?.terms;
-      return [...keys].flatMap(key=>table?.[key]||[]);
-    }
-    const prefixes=new Set([...keys].map(key=>key[0]));
-    const sources=await Promise.all([...prefixes].map(prefix=>searchLookups.run(prefix,async shared=>{
-      const entry=lookup.parts[prefix];if(!entry)return {terms:{},titles:{},metadata:{},hints:{}};
+  function lookupDirectory(prefix, context) {
+    return searchLookups.run(prefix, async shared => {
+      const entry=descriptor.search.lookup.parts[prefix];if(!entry)return {};
       let {data}=await download(entry.path,entry.sha256,'force-cache',undefined,shared.signal,shared.onProgress);
       data=unpackDescriptor(data);
       if(!data||data.version!==1||!['hints,metadata,terms,titles,version','direct,hints,metadata,terms,titles,version'].includes(Object.keys(data).sort().join()))throw invalid();
@@ -141,12 +154,34 @@ export function createLazyReader({ manifest, catalog, download, onProgress = () 
         }
       }
       return data;
-    },context)));
-    if(tokens?.length) {
-      const direct=Object.assign({},...sources.map(source=>source.direct||{}));
-      if(tokens.every(token=>direct[token]?.[section]))return tokens.flatMap(token=>direct[token][section]);
+    }, context);
+  }
+  async function lookupEntries(section, tokens, context, directOnly = false) {
+    const search = descriptor.search;
+    const keys = await Promise.all(tokens.map(token => bucket(token, section === 'titles' ? 2 : 3)));
+    const buckets = new Map(), prefixes = new Set();
+    keys.forEach((key, index) => {
+      const token = tokens[index];
+      if (!buckets.has(key)) buckets.set(key, []);
+      buckets.get(key).push(token);
+      if (search.lookup && !search.direct?.[token]?.[section]?.length) prefixes.add(key[0]);
+    });
+    const directories = new Map(await Promise.all([...prefixes].map(async prefix =>
+      [prefix, await lookupDirectory(prefix, context)])));
+    const table = section === 'terms' || section === 'titles' ? search[section] : search[section]?.terms;
+    const entries = new Map();
+    for (const [key, terms] of buckets) {
+      const directory = directories.get(key[0]);
+      const direct = terms.map(term => search.direct?.[term]?.[section] ?? directory?.direct?.[term]?.[section]);
+      // When terms collide, one required full bucket already covers its direct neighbors.
+      const fallback = (directory?.[section] ?? table)?.[key] || [];
+      const parts = direct.every(parts => parts?.length) ? direct.flat() : directOnly ? [] : fallback;
+      for (const part of parts) {
+        if (entries.has(part.path) && entries.get(part.path).count !== part.count) throw invalid();
+        entries.set(part.path, part);
+      }
     }
-    return [...keys].flatMap(key=>sources.flatMap(source=>source[section]?.[key]||[]));
+    return [...entries.values()];
   }
   function engine(papers, preparedIndex) {
     return createSnapshotEngine({ manifest: { ...manifest, paper_count: papers.length }, catalog, papers, preparedIndex });
@@ -188,8 +223,8 @@ export function createLazyReader({ manifest, catalog, download, onProgress = () 
   const cardBatches = (entries, context = {}) => batches(entries, context, 16);
   function cards(rows) {
     return rows.map((values) => {
-      if (!Array.isArray(values) || values.length !== fields.length) throw invalid();
-      const card = Object.fromEntries(fields.map((field, index) => [field, values[index]]));
+      if (!Array.isArray(values) || values.length !== browseCardFields.length) throw invalid();
+      const card = Object.fromEntries(browseCardFields.map((field, index) => [field, values[index]]));
       const venue = venues.get(card.venue);
       if (!venue) throw invalid();
       return { ...card, level: venue.level, venue_type: venue.type, venue_name: venue.name, abstract: null, abstract_preview: null, authors_preview: card.first_author ? [card.first_author] : [], authors: [], direction_details: [] };
@@ -268,7 +303,12 @@ export function createLazyReader({ manifest, catalog, download, onProgress = () 
       && (!filters.directions.length || filters.directions.some((code) => entry.directions.includes(code))));
   }
   const downloadAuthorDirectory = (entry, context) => download(entry.path, entry.sha256, 'force-cache', undefined, context.signal, context.onProgress);
-  const ranked = descriptor.version >= 5 ? createRankedReader({ descriptor, manifest, catalog, batches, cardBatches, cards, chunk, bucket, selectedEntries, downloadAuthorDirectory,lookupEntries }) : null;
+  const currentBuild = publicationOrder?.revision === manifest.revision ? publicationOrder : null;
+  const publishedPages = Object.hasOwn(descriptor, 'publication_pages')
+    ? checkPublishedPages(descriptor.publication_pages, catalog, manifest.paper_count)
+    : currentBuild?.pages;
+  const publishedCards = new Map(cards(currentBuild?.rows || []).map(card => [card.id, card]));
+  const ranked = descriptor.version >= 5 ? createRankedReader({ descriptor, manifest, catalog, batches, cardBatches, cards, chunk, bucket, selectedEntries, downloadAuthorDirectory,lookupEntries, publishedPages, publishedCards }) : null;
   const api = {
     async call(method, params = {}, context = {}) {
       throwIfAborted(context.signal);

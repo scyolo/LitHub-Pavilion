@@ -10,10 +10,11 @@ export function useCrawlStatus() {
   });
 }
 
-export function useDashboard(filters = {}) {
+export function useDashboard(filters = {}, { facetsOnly = false } = {}) {
+  const liveFacets = facetsOnly && !api.isSnapshot;
   return useQuery({
-    queryKey: ["dashboard", filters],
-    queryFn: ({ signal }) => api.dashboard(filters, signal),
+    queryKey: [liveFacets ? "dashboard-facets" : "dashboard", filters],
+    queryFn: ({ signal }) => liveFacets ? api.facets(filters, signal) : api.dashboard(filters, signal),
     refetchInterval: api.isSnapshot ? false : 30000,
     refetchIntervalInBackground: false,
   });

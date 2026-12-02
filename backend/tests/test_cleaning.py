@@ -25,6 +25,11 @@ def test_title_normalization_preserves_unicode_and_token_boundaries(title, expec
     assert normalize_title(title) == expected
 
 
+def test_title_normalization_treats_every_ascii_non_alphanumeric_as_a_separator():
+    alphabet = "abcdefghijklmnopqrstuvwxyz"
+    assert normalize_title("".join(map(chr, range(128)))) == f"0123456789 {alphabet} {alphabet}"
+
+
 def test_clean_title_strips_trailing_dot():
     assert clean_title("Attention Is All You Need.") == "Attention Is All You Need"
 

@@ -2,7 +2,7 @@
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends
-from sqlalchemy import case, func, literal, or_
+from sqlalchemy import case, func, literal
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db
@@ -18,20 +18,59 @@ def _count_if(condition):
 
 
 def _directions(db: Session, query) -> list[dict]:
-    counts = (
-        query.with_entities(PaperDirection.direction_id.label("direction_id"), func.count(Paper.id).label("paper_count"))
+    counts = dict(
+        query.with_entities(PaperDirection.direction_id, func.count(Paper.id))
         .join(PaperDirection, PaperDirection.paper_id == Paper.id)
         .group_by(PaperDirection.direction_id)
-        .subquery()
-    )
-    rows = (
-        db.query(Direction.code, Direction.name, func.coalesce(counts.c.paper_count, 0))
-        .outerjoin(counts, counts.c.direction_id == Direction.id)
-        .filter(or_(Direction.enabled == 1, counts.c.paper_count > 0))
-        .order_by(Direction.code)
         .all()
     )
-    return [{"code": code, "name": name, "paper_count": count} for code, name, count in rows]
+    return _direction_items(db, counts)
+
+
+def _direction_items(db: Session, counts) -> list[dict]:
+    return [
+        {"code": d.code, "name": d.name, "paper_count": counts.get(d.id, 0)}
+        for d in db.query(Direction).order_by(Direction.code)
+        if d.enabled == 1 or counts.get(d.id)
+    ]
+
+
+def _facets(db, query, filters, current_year):
+    # SQLite's unlimited LIMIT prevents flattening this CTE into both aggregates.
+    admitted = query.with_entities(Paper.id, Paper.venue_id, Paper.year, Paper.ccf_level).limit(-1).cte("admitted")
+    venue_years = (db.query(admitted.c.venue_id, admitted.c.year, admitted.c.ccf_level, func.count())
+                   .group_by(admitted.c.venue_id, admitted.c.year, admitted.c.ccf_level))
+    directions = (db.query(literal(None), PaperDirection.direction_id, literal(None), func.count())
+                  .select_from(admitted).join(PaperDirection, PaperDirection.paper_id == admitted.c.id)
+                  .group_by(PaperDirection.direction_id))
+    annual = {year: {"year": year, "A": 0, "B": 0, "total": 0} for year in range(2023, current_year + 1)}
+    years_by_venue = {}
+    direction_counts = {}
+    for venue_id, bucket, level, count in venue_years.union_all(directions):
+        if venue_id is None:
+            direction_counts[bucket] = count
+        else:
+            years_by_venue.setdefault(venue_id, []).append({"year": bucket, "count": count})
+            if bucket in annual:
+                annual[bucket][level] += count
+                annual[bucket]["total"] += count
+
+    from app.services.conference_scope import associated_counts
+    linked_counts = associated_counts(db, filters)
+    configured = db.query(Venue).filter(*venue_scope(filters)).order_by(Venue.type, Venue.ccf_level, Venue.abbr).all()
+    venues = []
+    for venue in configured:
+        if filters.venue is not None and venue.abbr != filters.venue:
+            continue
+        years = sorted(years_by_venue.get(venue.id, []), key=lambda row: row["year"])
+        venues.append({
+            "id": venue.id, "abbr": venue.abbr, "name": venue.name, "type": venue.type,
+            "level": venue.ccf_level, "ccf_area": venue.ccf_area, "active": venue.active,
+            "paper_count": sum(row["count"] for row in years), "years": years,
+            **({"associated_paper_count": linked_counts[venue.abbr]} if linked_counts.get(venue.abbr) else {}),
+        })
+    return {"annual": list(annual.values()), "directions": _direction_items(db, direction_counts),
+            "venues": venues, "configured_venues": len(configured)}
 
 
 def _last_crawl(db: Session) -> dict | None:
@@ -65,7 +104,7 @@ def _last_crawl(db: Session) -> dict | None:
 
 
 @router.get("/dashboard")
-def dashboard(filters: PaperFilters = Depends(paper_filters), db: Session = Depends(get_db)):
+def dashboard(filters: PaperFilters = Depends(paper_filters), db: Session = Depends(get_db), facets_only: bool = False):
     """真实本地论文统计，过滤维度之间 AND，direction 多 code 之间 OR。
 
     annual.year 使用数据库论文归属年 Paper.year，不是入库日期 created_at，
@@ -75,10 +114,14 @@ def dashboard(filters: PaperFilters = Depends(paper_filters), db: Session = Depe
     configured_venues 按 level/type 配置范围计数（含停采 venue）；venues 的
     paper_count/years 与所有其它论文指标使用同一过滤结果，可包含零数据项。
     last_crawl 为最近 weekly/backfill 总日志，failed_units 包括 failed/partial 子日志。
+    facets_only 仅返回探索页使用的年份、方向与来源统计。
     """
     now = datetime.now(timezone.utc)
     generated_at = now.isoformat()
     query = paper_query(db, filters)
+    facets = _facets(db, query, filters, now.year)
+    if facets_only:
+        return facets
     oa = has_oa_link(db)
     connection = db.connection().connection.driver_connection
     connection.create_function("api_has_abstract", 1, lambda value: int(abstract_text(value) is not None), deterministic=True)
@@ -101,49 +144,8 @@ def dashboard(filters: PaperFilters = Depends(paper_filters), db: Session = Depe
         _count_if(Venue.type == "journal").label("journal"),
         func.count(func.distinct(Paper.venue_id)).label("venues_with_papers"),
     ).one()
-    annual = {year: {"year": year, "A": 0, "B": 0, "total": 0} for year in range(2023, now.year + 1)}
-    for year, level, count in (
-        query.with_entities(Paper.year, Paper.ccf_level, func.count(Paper.id))
-        .filter(Paper.year.between(2023, now.year))
-        .group_by(Paper.year, Paper.ccf_level)
-        .all()
-    ):
-        annual[year][level] = count
-        annual[year]["total"] += count
-    directions = _directions(db, query)
-    configured_venues = db.query(func.count(Venue.id)).filter(*venue_scope(filters)).scalar()
-    counts = (
-        query.with_entities(Paper.venue_id.label("venue_id"), func.count(Paper.id).label("paper_count"))
-        .group_by(Paper.venue_id)
-        .subquery()
-    )
-    venue_query = (
-        db.query(Venue, func.coalesce(counts.c.paper_count, 0))
-        .outerjoin(counts, counts.c.venue_id == Venue.id)
-        .filter(*venue_scope(filters))
-    )
-    if filters.venue is not None:
-        venue_query = venue_query.filter(Venue.abbr == filters.venue)
-    years_by_venue: dict[int, list[dict]] = {}
-    for venue_id, year, count in (
-        query.with_entities(Paper.venue_id, Paper.year, func.count(Paper.id))
-        .group_by(Paper.venue_id, Paper.year)
-        .order_by(Paper.venue_id, Paper.year)
-        .all()
-    ):
-        years_by_venue.setdefault(venue_id, []).append({"year": year, "count": count})
-    from app.services.conference_scope import associated_counts
-    linked_counts = associated_counts(db, filters)
-    venues = [
-        {
-            "id": venue.id, "abbr": venue.abbr, "name": venue.name, "type": venue.type,
-            "level": venue.ccf_level, "ccf_area": venue.ccf_area, "active": venue.active,
-            "paper_count": count, "years": years_by_venue.get(venue.id, []),
-            **({'associated_paper_count': linked_counts[venue.abbr]} if linked_counts.get(venue.abbr) else {}),
-        }
-        for venue, count in venue_query.order_by(Venue.type, Venue.ccf_level, Venue.abbr).all()
-    ]
     return {
+        **facets,
         "generated_at": generated_at,
         "total": summary.total,
         "with_oa_link": summary.with_oa_link,
@@ -153,10 +155,6 @@ def dashboard(filters: PaperFilters = Depends(paper_filters), db: Session = Depe
         "recent_count": summary.recent_count,
         "by_level": {"A": summary.level_a, "B": summary.level_b},
         "by_type": {"conf": summary.conf, "journal": summary.journal},
-        "annual": list(annual.values()),
-        "directions": directions,
-        "venues": venues,
-        "configured_venues": configured_venues,
         "venues_with_papers": summary.venues_with_papers,
         "last_crawl": _last_crawl(db),
     }

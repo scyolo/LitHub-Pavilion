@@ -213,7 +213,8 @@ def export_snapshot(session_factory, directory: Path, *, chunk_size: int = 1000,
             venue: entries[:VENUE_TOPIC_LIMIT] for venue, entries in topics.items()
         }
     from app.services.snapshot_reader import build_reader_assets
-    catalog_value["reader"] = build_reader_assets(directory, {"chunks": chunks, "paper_count": count}, version=10)
+    catalog_value["reader"] = build_reader_assets(directory, {"chunks": chunks, "paper_count": count}, version=10,
+                                                publication_catalog=catalog_value)
     catalog_data = _json_bytes(catalog_value)
     if total_bytes + len(catalog_data) > MAX_SNAPSHOT_BYTES:
         raise ValueError("Snapshot exceeds the total size limit")
@@ -224,12 +225,15 @@ def export_snapshot(session_factory, directory: Path, *, chunk_size: int = 1000,
         "generated_at": timestamp,
     }
     manifest["revision"] = manifest_revision(manifest)
+    from app.services.snapshot_bootstrap import write_snapshot_bootstrap
     if previous and previous["revision"] == manifest["revision"]:
+        write_snapshot_bootstrap(directory, previous)
         os.chmod(directory / "manifest.json", 0o644)
         return previous
     _validate_contents(directory, manifest)
     if previous:
         _atomic_write(directory / "previous-manifest.json", _json_bytes(previous))
+    write_snapshot_bootstrap(directory, manifest)
     _atomic_write(directory / "manifest.json", _json_bytes(manifest))
     return manifest
 
@@ -433,7 +437,8 @@ def _validate_contents(directory: Path, manifest: dict) -> None:
             raise ValueError("Unsupported reader version")
         descriptor = load_reader_descriptor(directory, catalog)
         if catalog["reader"] != build_reader_assets(directory, manifest, write=False, version=catalog["reader"]["version"],
-                                                    browse_chunk_size=descriptor.get("browse_chunk_size")):
+                                                    browse_chunk_size=descriptor.get("browse_chunk_size"),
+                                                    publication_catalog=catalog if 'publication_pages' in descriptor else None):
             raise ValueError("Public reader index does not match the complete snapshot")
         total_bytes += sum((directory / entry["path"]).stat().st_size for entry in reader_entries(catalog, directory))
         if total_bytes > MAX_SNAPSHOT_BYTES:

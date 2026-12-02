@@ -1,13 +1,15 @@
 """论文接口：列表筛选、详情和手工 CRUD；仅提供来源链接，不托管 PDF。"""
+from typing import NamedTuple
 from urllib.parse import unquote
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
+from sqlalchemy import and_, func, literal_column, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db
-from app.api.filtering import PAPER_SORTS, PaperFilters, bad_request, paper_filters, paper_query
+from app.api.filtering import PAPER_SORT_COLUMNS, PAPER_SORTS, PaperFilters, bad_request, paper_filters, paper_query
 from app.api.schemas import PaperCreateRequest, PaperPatchRequest
 from app.api.serializers import abstract_text, arxiv_url, authors_for, directions_for, doi_url, paper_card, paper_links
 from app.models import Author, Direction, Paper, PaperAuthor, PaperDirection, Venue
@@ -15,6 +17,60 @@ from app.models import Author, Direction, Paper, PaperAuthor, PaperDirection, Ve
 router = APIRouter(prefix="/api/papers", tags=["papers"])
 
 _bad_request = bad_request
+
+
+class _BrowseWindow(NamedTuple):
+    filters: PaperFilters
+    sort: str
+    offset: int
+    ids: tuple[int, ...]
+    total: int
+    data_version: int
+    total_changes: int
+
+
+def _browse_page(db, query, filters, sort, page, size):
+    # data_version is meaningful on the same connection only. Reading it in the
+    # ranking statement ties the saved IDs and total to that SQLite snapshot.
+    if db.autoflush:
+        db.flush()
+    connection = db.connection()
+    driver = connection.connection.driver_connection
+    version = literal_column("(SELECT data_version FROM pragma_data_version)")
+    offset = (page - 1) * size
+    cached = connection.info.get("paper_browse_window")
+    if (cached and not driver.in_transaction and cached.total_changes == driver.total_changes
+            and (cached.filters, cached.sort) == (filters, sort) and cached.offset <= offset
+            and min(offset + size, cached.total) <= cached.offset + len(cached.ids)):
+        ids = cached.ids[offset - cached.offset:offset - cached.offset + size]
+        # Recheck the revision in the card SELECT itself. Another connection may
+        # commit between requests or while this request is entering the pool.
+        if ids:
+            items = (db.query(Paper).filter(Paper.id.in_(ids), version == cached.data_version)
+                     .order_by(*PAPER_SORTS[sort]).all())
+            if len(items) == len(ids):
+                return cached.total, items
+        elif connection.exec_driver_sql("PRAGMA data_version").scalar_one() == cached.data_version:
+            return cached.total, []
+
+    ranked = (query.with_entities(Paper.id, PAPER_SORT_COLUMNS[sort].label("sort_key"),
+                                  func.count().over().label("total"))
+              .order_by(*PAPER_SORTS[sort]).offset(offset).limit(100).cte("ranked"))
+    rank_order = (ranked.c.sort_key.desc(), ranked.c.id.desc())
+    visible = select(ranked.c.id).order_by(*rank_order).limit(size).correlate(None)
+    rows = (db.query(ranked.c.id, ranked.c.total, version, Paper).select_from(ranked)
+            .outerjoin(Paper, and_(Paper.id == ranked.c.id, ranked.c.id.in_(visible)))
+            .order_by(*rank_order).all())
+    if not rows:
+        return (query.count() if page > 1 else 0), []
+    ids = tuple(row[0] for row in rows)
+    total, data_version = rows[0][1:3]
+    if not driver.in_transaction:
+        # Keep one small window per pooled connection. Never retain uncommitted
+        # IDs, as a rollback need not change SQLite's total_changes counter.
+        connection.info["paper_browse_window"] = _BrowseWindow(
+            filters, sort, offset, ids, total, data_version, driver.total_changes)
+    return total, [row[3] for row in rows[:size]]
 
 
 @router.get("")
@@ -30,15 +86,10 @@ def list_papers(
     if sort not in PAPER_SORTS:
         raise _bad_request("sort 仅支持 publication_desc|year_desc|citation_desc|created_desc")
     query = paper_query(db, filters)
-    total = query.count()
-    items = (
-        query.order_by(*PAPER_SORTS[sort])
-        .offset((page - 1) * size)
-        .limit(size)
-        .all()
-    )
-    directions = directions_for(db, [p.id for p in items])
-    authors = authors_for(db, [p.id for p in items])
+    total, items = _browse_page(db, query, filters, sort, page, size)
+    ids = [paper.id for paper in items]
+    directions = directions_for(db, ids)
+    authors = authors_for(db, ids)
     result = {
         "total": total,
         "page": page,

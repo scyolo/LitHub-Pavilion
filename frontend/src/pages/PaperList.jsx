@@ -19,7 +19,7 @@ export default function PaperList() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [venueSearch, setVenueSearch] = useState("");
   const [venueLimit, setVenueLimit] = useState(40);
-  const contextQuery = useDashboard(scopeParams(filters));
+  const contextQuery = useDashboard(scopeParams(filters), { facetsOnly: true });
   const context = contextQuery.data;
   const isSearch = Boolean(filters.q.trim());
   const isAuthorSearch = filters.match === 'author';

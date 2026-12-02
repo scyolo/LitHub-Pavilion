@@ -48,6 +48,7 @@ const liveApi = {
   paper: (id, signal) => request("/api/papers/" + encodeURIComponent(id), { signal }),
   search: (params, signal) => request("/api/search", { params, signal }),
   dashboard: (params, signal) => request("/api/stats/dashboard", { params, signal }),
+  facets: (params, signal) => request("/api/stats/dashboard", { params: { ...params, facets_only: true }, signal }),
   venueTopics: (params, signal) => request("/api/stats/venue-topics", { params, signal }),
   directions: (signal) => request("/api/directions", { signal }),
   venues: (params, signal) => request("/api/venues", { params, signal }),
@@ -57,6 +58,7 @@ const liveApi = {
 };
 
 const staticApi = {
+  facets: (params, signal) => snapshotCall("dashboard", params, signal),
   ...Object.fromEntries(["latest", "papers", "paper", "search", "dashboard", "venues", "venueTopics", "crawlLogs"].map((method) => [method, (params, signal) => snapshotCall(method, params, signal)])),
   ...Object.fromEntries(["directions", "stats", "crawlStatus"].map((method) => [method, (signal) => snapshotCall(method, undefined, signal)])),
 };
@@ -101,3 +103,6 @@ export const api = {
     ? Promise.reject(Object.assign(new Error("当前使用只读快照，请连接本地后端后管理采集。"), { status: 405, code: "READ_ONLY" }))
     : request("/api/crawl/trigger", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
 };
+
+// The static HTML can execute this same module while the React bundle is still loading.
+if (api.isSnapshot) api.directions().catch(() => {});

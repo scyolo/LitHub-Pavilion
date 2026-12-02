@@ -9,12 +9,14 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { snapshotFixture } from "../test/snapshot-fixture.js";
 import { createSnapshotEngine } from "./snapshot-engine.js";
 import { createLazyReader } from "./snapshot-reader.js";
+import { unpackDescriptor } from "./compact-index.js";
 
 const fixture = snapshotFixture();
 fixture.papers.push({ ...fixture.papers[0], id: 57, title: "Unicode α and 𝔹 mathematics " + "retrieval ".repeat(35) });
-fixture.papers.push({ ...fixture.papers[1], id: 69, title: "Other title", abstract: "Onlyabstract matching retrieval" });
+fixture.papers.push({ ...fixture.papers[1], id: 69, title: "Other mode", abstract: "Onlyabstract matching retrieval" });
 fixture.papers[0].abstract += " FlashAttention-2";
 fixture.papers[1].abstract += " FlashAttention2";
+fixture.papers[0].abstract += " token6881"; // Shares the three-digit SHA-256 bucket of "model".
 fixture.manifest.paper_count = fixture.papers.length;
 let directory, data;
 
@@ -36,7 +38,7 @@ chunks=[]
 for row in fixture['papers']:
     chunks.append(dict(_write_content(directory,'papers',_json_bytes([row])),count=1))
 manifest=dict(fixture['manifest'],chunks=chunks)
-print(json.dumps(dict(manifest=manifest,reader=build_reader_assets(directory,manifest),paged=load_reader_descriptor(directory,{"reader":build_reader_assets(directory,manifest,version=6)}),compact=load_reader_descriptor(directory,{"reader":build_reader_assets(directory,manifest,version=10)}))))
+print(json.dumps(dict(manifest=manifest,reader=build_reader_assets(directory,manifest),paged=load_reader_descriptor(directory,{"reader":build_reader_assets(directory,manifest,version=6)}),compact=load_reader_descriptor(directory,{"reader":build_reader_assets(directory,manifest,version=10)}),published=build_reader_assets(directory,manifest,version=10,publication_catalog=fixture['catalog']))))
 `;
   data = JSON.parse(execFileSync(python, ["-c", script, directory], { encoding: "utf8", input: JSON.stringify(fixture), env: { ...process.env, PYTHONPATH: resolve("../backend"), PYTHONIOENCODING: "utf-8" } }));
 }, 30000);
@@ -216,7 +218,7 @@ it("scoped searches do not download cards outside the candidate metadata ranges"
 });
 
 
-function pagedReader({ mutate = () => {}, intercept = (_args, load) => load() } = {}) {
+function pagedReader({ mutate = () => {}, intercept = (_args, load) => load(), publicationOrder } = {}) {
   const descriptor = structuredClone(data.paged), values = new Map();
   descriptor.browse = fixture.papers.map(paper => {
     const rows = [descriptor.fields.map(field => paper[field])];
@@ -228,8 +230,65 @@ function pagedReader({ mutate = () => {}, intercept = (_args, load) => load() } 
   const download = vi.fn(async (...args) => intercept(args, () => ({
     data: values.get(args[0]) ?? JSON.parse(gunzipSync(readFileSync(join(directory, args[0])))),
   })));
-  return { download, values, descriptor, reader: createLazyReader({ manifest: data.manifest, catalog: { ...fixture.catalog, reader: descriptor }, download }) };
+  return { download, values, descriptor, reader: createLazyReader({ manifest: data.manifest, catalog: { ...fixture.catalog, reader: descriptor }, download, publicationOrder }) };
 }
+
+it('uses revision-matched publication order for complete pages and reads the usual verified cards', async () => {
+  const baseline = pagedReader().reader;
+  const scopes = [{}, { level: 'A', type: 'conf' }, { direction: 'llm' }];
+  const pages = [];
+  for (const scope of scopes) {
+    const page = await baseline.call('papers', { ...scope, size: 2 });
+    pages.push({ ...scope, total: page.total, ids: page.items.map(p => p.id) });
+  }
+  const publicationOrder = { revision: data.manifest.revision, pages };
+  const current = pagedReader({ publicationOrder });
+  for (const scope of scopes) for (const page of [1, 2]) {
+    const params = { ...scope, page, size: 1, sort: 'publication_desc', match: 'auto' };
+    expect(await current.reader.call('papers', params)).toEqual(await baseline.call('papers', params));
+  }
+  expect(current.download.mock.calls.every(([path]) => path.startsWith('browse-'))).toBe(true);
+
+  for (const params of [{ page: 3, size: 1 }, { sort: 'citation_desc' }, { direction: 'llm', year: 2025 },
+    { venue: 'AC' }, { direction: 'agent,llm' }, { level: 'A', type: 'conf', access: 'oa' }]) {
+    const other = pagedReader({ publicationOrder });
+    expect(await other.reader.call('papers', params)).toEqual(await baseline.call('papers', params));
+    expect(other.download.mock.calls.some(([path]) => path.startsWith('ranking-'))).toBe(true);
+  }
+  const stale = pagedReader({ publicationOrder: { ...publicationOrder, revision: 'b'.repeat(64) } });
+  expect(await stale.reader.call('papers', { size: 1 })).toEqual(await baseline.call('papers', { size: 1 }));
+  expect(stale.download.mock.calls.some(([path]) => path.startsWith('ranking-'))).toBe(true);
+});
+
+it('uses newly exported pages when the worker was built for a previous data revision', async () => {
+  const download = vi.fn(async path => ({ data: JSON.parse(gunzipSync(readFileSync(join(directory, path)))) }));
+  const current = createLazyReader({ manifest: data.manifest, catalog: { ...fixture.catalog, reader: data.published }, download,
+    publicationOrder: { revision: '0'.repeat(64), pages: [] } });
+  const previous = createLazyReader({ manifest: data.manifest, catalog: { ...fixture.catalog, reader: data.compact },
+    download: async path => ({ data: JSON.parse(gunzipSync(readFileSync(join(directory, path)))) }) });
+  for (const params of [{}, { direction: 'agent' }, { direction: 'unused' }, { level: 'A', type: 'conf', size: 1, page: 2 }]) {
+    expect(await current.call('papers', params)).toEqual(await previous.call('papers', params));
+  }
+  expect(download.mock.calls.some(([path]) => path.startsWith('reader-'))).toBe(true);
+  expect(download.mock.calls.some(([path]) => path.startsWith('ranking-'))).toBe(false);
+});
+
+it('serves only revision-matched built cards and fetches missing cards on a longer page', async () => {
+  const original = pagedReader();
+  const expected = await original.reader.call('papers', { size: 3 });
+  const page = { total: expected.total, ids: expected.items.map(card => card.id) };
+  const rows = expected.items.slice(0, 2).map(card => original.descriptor.fields.map(field => card[field]));
+  const index = { revision: data.manifest.revision, pages: [page], rows };
+  const current = pagedReader({ publicationOrder: index });
+  expect(await current.reader.call('papers', { size: 2 })).toEqual(await original.reader.call('papers', { size: 2 }));
+  expect(current.download).not.toHaveBeenCalled();
+  expect(await current.reader.call('papers', { size: 3 })).toEqual(expected);
+  expect(current.download).toHaveBeenCalledTimes(1);
+
+  const stale = pagedReader({ publicationOrder: { ...index, revision: '0'.repeat(64), rows: rows.map(row => [row[0], 'Outdated', ...row.slice(2)]) } });
+  expect(await stale.reader.call('papers', { size: 2 })).toEqual(await original.reader.call('papers', { size: 2 }));
+  expect(stale.download.mock.calls.filter(([path]) => path.startsWith('browse-'))).toHaveLength(2);
+});
 
 it('ranks all candidates before loading only the requested page, preserving filters and every sort', async () => {
   const full = createSnapshotEngine(fixture);
@@ -263,6 +322,83 @@ it('compact cold search retains scores, sort, filters, exact titles and fuzzy re
   expect((await fresh.call('search',{q:'model'})).total).toBe(full.search({q:'model'}).total);
   expect(freshDownload.mock.calls.some(([path])=>path.startsWith('matchrank-'))).toBe(true);
   expect(freshDownload.mock.calls.some(([path])=>path.startsWith('ranking-'))).toBe(false);
+});
+
+it('starts known single-term ranking and card reads while the postings are in flight', async () => {
+  const descriptor = structuredClone(data.compact);
+  const key = createHash('sha256').update('model').digest('hex').slice(0, 3);
+  const read = path => JSON.parse(gunzipSync(readFileSync(join(directory, path))));
+  const directoryEntry = descriptor.search.lookup.parts[key[0]];
+  const lookup = unpackDescriptor(read(directoryEntry.path));
+  const hints = [['model', [descriptor.fields.map(field => fixture.papers[0][field])]]];
+  const sha256 = createHash('sha256').update(JSON.stringify(hints)).digest('hex');
+  const hint = {path: `cardhint-${sha256}.json.gz`, count: hints.length, sha256};
+  const parts = {terms: lookup.terms[key], metadata: lookup.metadata[key], hints: [hint]};
+  lookup.direct = {model: parts};
+  let release;
+  const gate = new Promise(done => { release = done; });
+  const download = vi.fn(async path => {
+    if (parts.terms.some(part => part.path === path)) await gate;
+    return {data: path === directoryEntry.path ? lookup : path === hint.path ? hints : read(path)};
+  });
+  const reader = createLazyReader({manifest: data.manifest, catalog: {...fixture.catalog, reader: descriptor}, download});
+  const pending = reader.call('search', {q: 'model', match: 'keywords'});
+  try {
+    await vi.waitFor(() => {
+      const paths = download.mock.calls.map(([path]) => path);
+      for (const part of [...parts.metadata, ...parts.hints]) expect(paths).toContain(part.path);
+    });
+  } finally { release(); }
+  const actual = await pending;
+  expect(actual.total).toBe(createSnapshotEngine(fixture).search({q: 'model'}).total);
+  const paths = download.mock.calls.map(([path]) => path);
+  expect(paths.length).toBe(new Set(paths).size);
+});
+
+it('mixes direct and bucket indexes, sharing the full bucket when query terms collide', async () => {
+  const descriptor = structuredClone(data.compact), assets = new Map();
+  const read = path => assets.get(path) ?? JSON.parse(gunzipSync(readFileSync(join(directory, path))));
+  function asset(kind, value, count = value.length) {
+    const sha256 = createHash('sha256').update(JSON.stringify(value)).digest('hex');
+    const path = `${kind}-${sha256}.json.gz`;
+    assets.set(path, value);
+    return { path, sha256, count };
+  }
+  const lookups = descriptor.search.lookup.parts;
+  function updateLookup(term, update) {
+    const key = createHash('sha256').update(term).digest('hex').slice(0, 3), prefix = key[0];
+    const lookup = unpackDescriptor(read(lookups[prefix].path));
+    const result = update(lookup, key);
+    lookups[prefix] = asset('lookup', lookup, data.manifest.paper_count);
+    return result;
+  }
+  const card = index => descriptor.fields.map(field => fixture.papers[index][field]);
+  const inlineHints = asset('cardhint', [['model', [card(0)]]]);
+  const sharedHints = asset('cardhint', [['$cards', [card(4)]], ['mode', [fixture.papers[4].id]]]);
+  updateLookup('mode', (lookup, key) => { lookup.hints[key] = [sharedHints]; });
+  const { bucket, direct } = updateLookup('model', (lookup, key) => {
+    const [bucket] = lookup.terms[key];
+    const direct = asset('search', read(bucket.path).filter(group => group[0] === 'model'));
+    lookup.direct = { ...lookup.direct, model: { terms: [direct], hints: [inlineHints] } };
+    return { bucket, direct };
+  });
+
+  const full = createSnapshotEngine(fixture);
+  for (const [q, match, expectedFiles, excluded] of [
+    ['model decoding', 'keywords', [direct], bucket],
+    ['model token6881', 'keywords', [bucket], direct],
+    ['mod', 'fuzzy', [direct, inlineHints, sharedHints], bucket],
+  ]) {
+    const download = vi.fn(async path => ({ data: read(path) }));
+    const reader = createLazyReader({ manifest: data.manifest, catalog: { ...fixture.catalog, reader: descriptor }, download });
+    const result = await reader.call('search', { q, match });
+    const expected = full.search({ q, match });
+    expect(result.total).toBe(expected.total);
+    expect(result.items.map(({ id, score }) => [id, score])).toEqual(expected.items.map(({ id, score }) => [id, score]));
+    const paths = download.mock.calls.map(([path]) => path);
+    for (const file of expectedFiles) expect(paths).toContain(file.path);
+    expect(paths).not.toContain(excluded.path);
+  }
 });
 
 it('position-aware ranked search preserves exact Unicode, phrase, AND, typo and prefix scores', async () => {

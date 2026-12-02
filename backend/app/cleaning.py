@@ -4,6 +4,10 @@ import unicodedata
 
 _WS = re.compile(r"\s+")
 _NON_ALNUM = re.compile(r"[^a-z0-9]+")
+_ASCII_TITLE_TABLE = bytes(
+    ord(char.lower()) if char.isascii() and char.isalnum() else ord(" ")
+    for char in map(chr, range(256))
+)
 
 # 期刊卷首/卷尾的非论文记录（OpenAlex 会把它们当 work 收录）
 NOISE_TITLES = {
@@ -38,15 +42,12 @@ _NOISE_SUFFIXES = (
     "table of contents",
 )
 _NOISE_ENDINGS = tuple(" " + suffix for suffix in _NOISE_SUFFIXES)
-_CONFERENCE_COMMENTARY = re.compile(r"icra 20\d{2} commentary")
-_CONFERENCE_FRONT_MATTER = re.compile(
+_NOISE_HEADING = re.compile(
+    r"(?:icra 20\d{2} commentary|pacmhci .+\b20\d{2} editorial|"
     r"(?:program committee|steering committee|organizing committee|"
     r"message from (?:the )?(?:general|program|conference|technical program) chairs?)"
-    r"(?: [a-z][a-z0-9]{0,19} 20\d{2})?"
-)
-_JOURNAL_EDITORIAL = re.compile(r"pacmhci .+\b20\d{2} editorial")
-_EDITORIAL_INTRODUCTION = re.compile(
-    r"^(?:guest )?editorial introduction(?: (?:to|for)\b| supporting group work$|$)"
+    r"(?: [a-z][a-z0-9]{0,19} 20\d{2})?)\Z|"
+    r"(?:guest )?editorial introduction(?: (?:to|for)\b| supporting group work$|$)"
 )
 
 
@@ -57,18 +58,8 @@ def is_noise_title(title_norm: str) -> bool:
         return False
     if norm in NOISE_TITLES or norm.startswith("editorial board"):
         return True
-    # IEEE deposits these conference front-matter records as proceedings
-    # articles. Exact edition headings are not research-paper titles.
-    if _CONFERENCE_COMMENTARY.fullmatch(norm):
-        return True
-    # IEEE also registers committee lists and chair messages as articles.
-    # Limit suffixes to an explicit short conference acronym and year; papers
-    # about committee selection or message protocols retain normal admission.
-    if _CONFERENCE_FRONT_MATTER.fullmatch(norm):
-        return True
-    # Journal issue introductions are deposited with article DOIs as well.
-    # Keep papers studying editorial work; match only the observed headings.
-    if _JOURNAL_EDITORIAL.fullmatch(norm) or _EDITORIAL_INTRODUCTION.match(norm):
+    # Exact edition headings and observed editorial introductions are also indexed as articles.
+    if _NOISE_HEADING.match(norm):
         return True
     return norm.endswith(_NOISE_ENDINGS) or norm in _NOISE_SUFFIXES
 
@@ -76,12 +67,12 @@ def is_noise_title(title_norm: str) -> bool:
 def normalize_title(title: str) -> str:
     """title_norm：lowercase + NFKD 去变音符 + 去标点/空白，用于模糊匹配与去重。"""
     text = title or ""
-    # ASCII has no decomposition or combining marks. Most indexed titles can
-    # skip a Python-level loop over every character during reader admission.
-    if not text.isascii():
-        text = unicodedata.normalize("NFKD", text)
-        text = "".join(ch for ch in text if not unicodedata.combining(ch))
-    # This already collapses all whitespace and punctuation into one space.
+    if text.isascii():
+        # ASCII is already NFKD. Translate case and separators in one pass.
+        tokens = text.encode("ascii").translate(_ASCII_TITLE_TABLE).split()
+        return b" ".join(tokens).decode("ascii")
+    text = unicodedata.normalize("NFKD", text)
+    text = "".join(ch for ch in text if not unicodedata.combining(ch))
     return _NON_ALNUM.sub(" ", text.lower()).strip()
 
 

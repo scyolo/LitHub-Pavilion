@@ -2,7 +2,7 @@ FROM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit
-COPY index.html vite.config.js postcss.config.js tailwind.config.js ./
+COPY index.html vite.config.js build-publication-order.js postcss.config.js tailwind.config.js ./
 COPY src ./src
 COPY static ./static
 RUN VITE_DATA_MODE=auto npm run build

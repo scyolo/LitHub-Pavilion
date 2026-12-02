@@ -12,12 +12,13 @@ from app.models import Direction, Paper, PaperConference, PaperDirection, Venue
 LEVELS = ("A", "B")
 VENUE_TYPES = ("conf", "journal")
 PDF_STATUSES = ("pending", "downloaded", "failed", "closed")
-PAPER_SORTS = {
-    "publication_desc": (func.publication_sort_key(Paper.publication_date, Paper.year).desc(), Paper.id.desc()),
-    "year_desc": (Paper.year.desc(), Paper.id.desc()),
-    "citation_desc": (Paper.citation_count.desc(), Paper.id.desc()),
-    "created_desc": (Paper.created_at.desc(), Paper.id.desc()),
+PAPER_SORT_COLUMNS = {
+    "publication_desc": func.publication_sort_key(Paper.publication_date, Paper.year),
+    "year_desc": Paper.year,
+    "citation_desc": Paper.citation_count,
+    "created_desc": Paper.created_at,
 }
+PAPER_SORTS = {name: (column.desc(), Paper.id.desc()) for name, column in PAPER_SORT_COLUMNS.items()}
 
 
 def bad_request(message: str) -> HTTPException:

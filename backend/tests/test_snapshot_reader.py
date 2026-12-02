@@ -6,6 +6,47 @@ import pytest
 from app.services.snapshot_reader import FIELDS, build_reader_assets, load_reader_descriptor
 
 
+def test_export_refreshes_bootstrap_and_binds_explorer_index_to_current_papers(session_factory, api_catalog, db, tmp_path):
+    from app.models import Paper
+    from app.publication import publication_sort_key
+    from app.services.snapshot import export_snapshot
+
+    def check():
+        manifest = export_snapshot(session_factory, tmp_path, chunk_size=2)
+        bootstrap = json.loads(gzip.decompress((tmp_path / 'bootstrap.json.gz').read_bytes()))
+        assert bootstrap['manifest'] == manifest
+        catalog = json.loads(bootstrap['catalog_text'])
+        assert hashlib.sha256(bootstrap['reader_text'].encode()).hexdigest() == catalog['reader']['index']['sha256']
+        descriptor = load_reader_descriptor(tmp_path, catalog)
+        papers = [paper for chunk in manifest['chunks'] for paper in json.loads((tmp_path / chunk['path']).read_bytes())]
+        for page in descriptor['publication_pages']:
+            matching = [p for p in papers if ('level' not in page or p['level'] == page['level'])
+                        and ('type' not in page or p['venue_type'] == page['type'])
+                        and ('direction' not in page or page['direction'] in p['directions'])]
+            matching.sort(key=lambda p: (publication_sort_key(p), p['id']), reverse=True)
+            assert page['total'] == len(matching)
+            assert page['ids'] == [p['id'] for p in matching][:50 if ('level' in page or 'direction' in page) else 100]
+        return manifest
+
+    first = check()
+    db.query(Paper).first().publication_date = '2099-01-01'
+    db.commit()
+    assert first['revision'] != check()['revision']
+
+
+def test_validates_existing_v10_without_publication_order(session_factory, sample_paper, tmp_path):
+    from app.services.snapshot import _json_bytes, _write_content, export_snapshot, manifest_revision, validate_snapshot
+
+    manifest = export_snapshot(session_factory, tmp_path)
+    catalog = json.loads((tmp_path / manifest['catalog']['path']).read_bytes())
+    catalog['reader'] = build_reader_assets(tmp_path, manifest, version=10)
+    manifest['catalog'] = _write_content(tmp_path, 'catalog', _json_bytes(catalog))
+    manifest['revision'] = manifest_revision(manifest)
+    (tmp_path / 'manifest.json').write_bytes(_json_bytes(manifest))
+    assert 'publication_pages' not in load_reader_descriptor(tmp_path, catalog)
+    assert validate_snapshot(tmp_path) == manifest
+
+
 def test_reader_preserves_titles_links_and_exact_details(session_factory, api_catalog, tmp_path):
     from app.services.snapshot import export_snapshot
 

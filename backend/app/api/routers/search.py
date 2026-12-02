@@ -3,7 +3,7 @@ import re
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import Float, Integer, bindparam, func, literal, select, text, union
+from sqlalchemy import Float, Integer, bindparam, func, literal, select, text, union_all
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db
@@ -49,9 +49,8 @@ def search_predicate(q: str, match_expr: str | None):
         return exact
     # A normalized title index covers scientific Unicode without scanning the
     # entire paper table for every keystroke or weakening token boundaries.
-    # Collect unique IDs once. An OR over three indexes makes SQLite recheck
-    # the FTS lists for each candidate after its multi-index scan.
-    return Paper.id.in_(union(
+    # IN already deduplicates the three streams into one rowid lookup.
+    return Paper.id.in_(union_all(
         select(Paper.id).where(exact),
         text("SELECT rowid FROM papers_fts WHERE papers_fts MATCH :match_q").columns(rowid=Integer),
         text("SELECT rowid FROM paper_titles_fts WHERE paper_titles_fts MATCH :match_q").columns(rowid=Integer),
@@ -60,7 +59,8 @@ def search_predicate(q: str, match_expr: str | None):
 
 
 def _search_page(db, filters, q, match_expr, sort, page, size):
-    query = paper_query(db, filters).filter(search_predicate(q, match_expr))
+    scoped = paper_query(db, filters)
+    query = scoped.filter(search_predicate(q, match_expr))
     if match_expr is not None:
         query = query.params(match_q=match_expr)
     candidates = query
@@ -70,26 +70,29 @@ def _search_page(db, filters, q, match_expr, sort, page, size):
     elif sort != 'relevance':
         order = PAPER_SORTS[sort]
     else:
-        # Materialize once: a correlated MATCH would restart corpus-wide BM25
-        # statistics for each candidate. Keep normalized-title-only matches.
-        scores = (
-            text('SELECT rowid AS paper_id, bm25(papers_fts, 8.0, 1.0) AS score '
-                 'FROM papers_fts WHERE papers_fts MATCH :match_q')
-            .columns(paper_id=Integer, score=Float)
-            .cte('search_scores').prefix_with('MATERIALIZED')
-        )
-        query = query.outerjoin(scores, scores.c.paper_id == Paper.id)
-        score = scores.c.score.label('score')
         exact_title = normalize_title(q)
+        # Read each postings list once. MIN skips the NULL placeholders for
+        # title-only matches, preserving the global BM25 of every full-text hit.
+        hits = text('''SELECT paper_id, min(score) AS score, max(title_hit) AS title_hit
+            FROM (
+                SELECT rowid AS paper_id, bm25(papers_fts, 8.0, 1.0) AS score, 0 AS title_hit
+                  FROM papers_fts WHERE papers_fts MATCH :match_q
+                UNION ALL SELECT rowid, NULL, 1 FROM paper_titles_fts WHERE paper_titles_fts MATCH :match_q
+                UNION ALL SELECT id, NULL, 0 FROM papers WHERE title_norm = :exact_title
+            ) GROUP BY paper_id''').columns(paper_id=Integer, score=Float, title_hit=Integer).subquery('hits')
+        query = scoped.join(hits, hits.c.paper_id == Paper.id).params(match_q=match_expr)
+        score = hits.c.score.label('score')
         title_phrase = 'title : "' + ' '.join(_TOKEN_RE.findall(exact_title)) + '"'
         title_terms = 'title : (' + match_expr + ')'
+        # For a single literal, the title phrase already covers the title-AND tier.
+        title_and = '' if match_expr == '"' + exact_title + '"' else (
+            'WHEN papers.id IN (SELECT rowid FROM papers_fts WHERE papers_fts MATCH :title_terms) THEN 2 ')
         priority = text('''CASE
             WHEN papers.title_norm = :exact_title THEN 0
             WHEN (' ' || papers.title_norm || ' ') LIKE :normalized_phrase THEN 1
             WHEN papers.id IN (SELECT rowid FROM papers_fts WHERE papers_fts MATCH :title_phrase) THEN 1
-            WHEN papers.id IN (SELECT rowid FROM paper_titles_fts WHERE paper_titles_fts MATCH :match_q) THEN 2
-            WHEN papers.id IN (SELECT rowid FROM papers_fts WHERE papers_fts MATCH :title_terms) THEN 2
-            ELSE 3 END''')
+            WHEN hits.title_hit = 1 THEN 2
+            ''' + title_and + 'ELSE 3 END')
         query = query.params(exact_title=exact_title, normalized_phrase='% ' + exact_title + ' %',
                              title_phrase=title_phrase, title_terms=title_terms)
         order = (priority, text('score ASC'), Paper.id.desc())

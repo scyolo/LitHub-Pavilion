@@ -81,6 +81,16 @@ describe("data source selection", () => {
     await Promise.all([api.checkConnection(), api.checkConnection()]);
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
+  it("requests only explorer facets live and reuses the scoped dashboard in snapshot mode", async () => {
+    const fetcher = vi.fn().mockResolvedValueOnce(response({ directions: [] })).mockRejectedValueOnce(new TypeError("offline"));
+    vi.stubGlobal("fetch", fetcher);
+    const { api, snapshotCall } = await setup("auto");
+    const scope = { level: "A", type: "conf" };
+    await api.facets(scope);
+    expect(fetcher.mock.calls[0][0].searchParams.get("facets_only")).toBe("true");
+    await api.facets(scope);
+    expect(snapshotCall).toHaveBeenCalledWith("dashboard", scope, undefined);
+  });
   it("does not switch source when a route change cancels a request", async () => {
     const fetcher = vi.fn();
     vi.stubGlobal("fetch", fetcher);
