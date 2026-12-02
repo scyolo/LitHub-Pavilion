@@ -154,6 +154,28 @@ class CrawlPipeline:
         run_id = run_id or "c-" + uuid.uuid4().hex[:12]
         return self._start(lambda: self._run("weekly", run_id=run_id), run_id=run_id)
 
+    async def resume_weekly(self, run_id, years):
+        """Resume an abandoned weekly run under the maintenance caller's exclusive lock."""
+        if self.status.running or self._closing:
+            return False
+        years = sorted(set(years))
+        if not years or len(years) > 30 or any(type(year) is not int or not 2000 <= year <= 2100 for year in years):
+            raise ValueError("Original weekly collection years are required")
+        with self.session_factory() as session:
+            runs = session.query(CrawlLog).filter(CrawlLog.run_id == run_id, CrawlLog.venue_id.is_(None)).all()
+            if len(runs) != 1 or runs[0].task_type != 'weekly' or runs[0].status != 'running' or runs[0].finished_at:
+                raise ValueError("Expected one unfinished weekly run")
+            if session.query(CrawlLog.id).filter(CrawlLog.status == 'running', CrawlLog.run_id != run_id).first():
+                raise ValueError("A different collection still has running logs")
+            records = session.query(CrawlLog).filter(CrawlLog.run_id == run_id, CrawlLog.venue_id.isnot(None)).all()
+            units = {(row.venue_id, row.year): row for row in records}
+            active_venues = {venue_id for venue_id, in session.query(Venue.id).filter(Venue.active == 1, Venue.ccf_level.in_(("A", "B")))}
+            if len(units) != len(records) or any(row.year not in years or row.venue_id not in active_venues
+                    or row.task_type != 'weekly' or (row.status == 'running') != (row.finished_at is None) for row in records):
+                raise ValueError("Stored weekly units disagree with the original scope or have ambiguous progress")
+            session.expunge_all()
+        return self._start(lambda: self._run("weekly", years, run_id, previous_run=runs[0], previous_units=units), run_id=run_id)
+
     async def submit_backfill(self, years=None, run_id=None):
         run_id = run_id or "c-" + uuid.uuid4().hex[:12]
         return self._start(lambda: self._run("backfill", years=years or [2023, 2024, 2025], run_id=run_id), run_id=run_id)
@@ -340,11 +362,16 @@ class CrawlPipeline:
                 apply_tagging(session, paper.id, paper.title, paper.abstract, rules, thresholds, paper.venue_id, venue_rules)
             session.commit()
 
-    async def _run(self, task_type, years=None, run_id=None):
+    async def _run(self, task_type, years=None, run_id=None, *, previous_run=None, previous_units=None):
         session = self.session_factory()
         self._active_session = session
-        run = CrawlLog(run_id=run_id, task_type=task_type, status="running", started_at=utcnow_iso())
-        new_count = updated_count = successes = partials = failures = 0
+        run = previous_run or CrawlLog(run_id=run_id, task_type=task_type, status="running", started_at=utcnow_iso())
+        previous_units = previous_units or {}
+        new_count = sum(row.papers_new for row in previous_units.values())
+        updated_count = sum(row.papers_updated for row in previous_units.values())
+        successes = sum(row.status == 'success' for row in previous_units.values())
+        partials = sum(row.status == 'partial' for row in previous_units.values())
+        failures = sum(row.status == 'failed' for row in previous_units.values())
         try:
             session.add(run)
             session.commit()
@@ -358,12 +385,13 @@ class CrawlPipeline:
             for venue in venues:
                 for year in years:
                     key = f"{task_type}:{venue.dblp_stream or 'venue-' + str(venue.id)}:{year}"
-                    checkpoint = session.query(CrawlState).filter(CrawlState.scope_key == key, CrawlState.cursor == "complete-v6").first()
-                    if task_type == "backfill" and checkpoint:
+                    unit = previous_units.get((venue.id, year))
+                    checkpoint = task_type == 'backfill' and session.query(CrawlState).filter(CrawlState.scope_key == key, CrawlState.cursor == "complete-v6").first()
+                    if checkpoint or (unit and unit.status != 'running'):
                         completed += 1
                         self.status.progress = f"{completed}/{total}"
                         continue
-                    unit = CrawlLog(run_id=run_id, task_type=task_type, venue_id=venue.id, year=year, status="running", started_at=utcnow_iso())
+                    unit = unit or CrawlLog(run_id=run_id, task_type=task_type, venue_id=venue.id, year=year, status="running", started_at=utcnow_iso())
                     session.add(unit)
                     session.commit()
                     self.status.current = f"{venue.abbr}/{year}"

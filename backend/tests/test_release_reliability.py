@@ -12,6 +12,43 @@ from app.services.pipeline import CrawlPipeline
 
 
 @pytest.mark.asyncio
+async def test_resume_weekly_preserves_units_and_replays_only_interrupted_work(session_factory, sample_venue, monkeypatch):
+    run_id = 'interrupted-weekly'
+    stamp = '2026-12-01T11:33:19+00:00'
+    with session_factory() as session:
+        session.add(CrawlLog(run_id=run_id, task_type='weekly', status='running', started_at=stamp))
+        for year, status, created, updated in [(2024, 'partial', 1, 2), (2025, 'failed', 2, 4), (2026, 'running', 3, 8)]:
+            session.add(CrawlLog(run_id=run_id, task_type='weekly', venue_id=sample_venue.id, year=year, status=status,
+                                 started_at=stamp, finished_at=stamp if status != 'running' else None,
+                                 papers_new=created, papers_updated=updated))
+        session.commit()
+        interrupted_id = session.query(CrawlLog.id).filter_by(run_id=run_id, year=2026).scalar()
+    pipeline = CrawlPipeline(session_factory)
+    monkeypatch.setattr(pipeline, '_probe', AsyncMock(return_value=ProbeResult(False, 'offline')))
+    raw = RawPaper(source='dblp', venue_key='conf/nips/Resume26', title='Recovered inference paper', year=2026)
+    collect = AsyncMock(return_value=([raw], False))
+    monkeypatch.setattr(pipeline, '_collect_unit_async', collect)
+    monkeypatch.setattr('app.services.pipeline.enrich_papers', AsyncMock(return_value={'enriched': 0, 'failed': 0}))
+    years = [2024, 2025, 2026]
+    with pytest.raises(ValueError):
+        await pipeline.resume_weekly(run_id, [2026])
+    assert await pipeline.resume_weekly(run_id, years)
+    assert not await pipeline.resume_weekly(run_id, years)
+    await pipeline.wait_idle()
+    collect.assert_awaited_once()
+    assert collect.await_args.args[2] == 2026
+    with session_factory() as session:
+        rows = session.query(CrawlLog).filter_by(run_id=run_id).order_by(CrawlLog.id).all()
+        assert [(r.status, r.papers_new, r.papers_updated) for r in rows] == [
+            ('partial', 7, 14), ('partial', 1, 2), ('failed', 2, 4), ('success', 4, 8)]
+        assert rows[-1].id == interrupted_id
+        assert all(r.started_at == stamp for r in rows)
+        assert session.query(CrawlState).count() == 1
+    with pytest.raises(ValueError):
+        await pipeline.resume_weekly(run_id, years)
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("mode,expected", [("fail", "failed"), ("empty", "partial")])
 async def test_incomplete_collection_never_commits_checkpoint(session_factory, sample_venue, monkeypatch, mode, expected):
     pipeline = CrawlPipeline(session_factory)
