@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -45,12 +45,18 @@ it("lists DeepSeek first and filters by organization and report type", async () 
   expect(screen.queryByText("GPT-4 Technical Report")).not.toBeInTheDocument();
 });
 
-it("searches titles and topics with the same static feed", async () => {
+it("keeps the query while composing Chinese text and filters after confirmation", async () => {
   mount();
   await screen.findByRole("heading", { name: "深度求索" });
-  fireEvent.change(screen.getByLabelText("搜索大厂技术报告"), { target: { value: "推理" } });
+  const search = screen.getByLabelText("搜索大厂技术报告");
+  fireEvent.compositionStart(search);
+  fireEvent.change(search, { target: { value: "tuili" } });
+  expect(search).toHaveValue("tuili");
+  expect(screen.getByText("GPT-4 Technical Report")).toBeInTheDocument();
+  fireEvent.change(search, { target: { value: "推理" } });
+  fireEvent.compositionEnd(search);
+  await waitFor(() => expect(screen.queryByText("GPT-4 Technical Report")).not.toBeInTheDocument());
   expect(screen.getByText("DeepSeek-R1 incentivizes reasoning in LLMs through reinforcement learning")).toBeInTheDocument();
-  expect(screen.queryByText("GPT-4 Technical Report")).not.toBeInTheDocument();
   expect(screen.queryByRole("heading", { name: "OpenAI" })).not.toBeInTheDocument();
 });
 

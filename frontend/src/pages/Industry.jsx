@@ -2,6 +2,7 @@ import { useEffect, useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import Icon from "../components/Icon.jsx";
+import SearchInput from "../components/SearchInput.jsx";
 import { EmptyState, ErrorState, LoadingState } from "../components/States.jsx";
 import { formatDate, number, paperHref } from "../lib/presentation.js";
 import { REPORT_KINDS, filterReports, groupReports, kindLabel, loadIndustryFeed } from "../lib/industry.js";
@@ -50,7 +51,7 @@ export default function Industry() {
       <div className="industry-source-note"><Icon name="info" size={16} /><p><strong>独立静态目录。</strong> 数据生成于 {formatDate(data.generated_at, true)}；只收录公开元数据与官方链接，不镜像全文，也不计入 CCF A/B 论文库统计。机构按本目录收录量排列。</p></div>
       <section className="industry-workbench panel" aria-label="筛选大厂技术报告">
         <div className="industry-toolbar">
-          <div className="search-input"><Icon name="search" size={18} /><input aria-label="搜索大厂技术报告" value={q} onChange={event => setFilter("q", event.target.value)} placeholder="模糊搜索机构、标题、主题或年份，不区分大小写…" /></div>
+          <SearchInput value={q} label="搜索大厂技术报告" onCommit={value => setFilter("q", value)} placeholder="模糊搜索机构、标题、主题或年份，不区分大小写…" />
           <select aria-label="报告类型" value={kind} onChange={event => setFilter("kind", event.target.value)}><option value="">全部类型</option>{Object.entries(REPORT_KINDS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
           <label className="industry-topic-filter"><input type="checkbox" checked={topic === "agents"} onChange={event => setFilter("topic", event.target.checked ? "agents" : "")} />Agent 技术文章</label>
         </div>
