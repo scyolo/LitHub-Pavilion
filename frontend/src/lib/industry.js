@@ -81,6 +81,7 @@ export function filterReports(reports, orgs, filters = {}) {
     const org = orgMap.get(report.org);
     return (!filters.org || report.org === filters.org)
       && (!filters.kind || report.kind === filters.kind)
+      && (filters.topic !== "agents" || report.tags.includes("智能体"))
       && matchesText(filters.q, [report.title, report.summary, report.tags.join(" "), report.year, org?.name, org?.name_en, org?.code]);
   }).sort((a, b) => b.published.localeCompare(a.published) || a.id.localeCompare(b.id));
 }

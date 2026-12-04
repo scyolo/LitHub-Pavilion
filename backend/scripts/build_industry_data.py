@@ -1,7 +1,7 @@
 """Build the independent industry report catalog from curated seed metadata.
 
-The feed indexes public technical reports, system cards and model papers from
-major industrial labs. It deliberately stays outside the CCF A/B paper ledger:
+The feed indexes public technical reports, system cards, papers, engineering
+articles and releases from industry teams. It stays outside the CCF A/B paper ledger:
 no records are imported into the database or the snapshot.
 
 Run from the project root:
@@ -33,7 +33,7 @@ DEFAULT_OUTPUT = ROOT / "frontend/static/industry.json"
 
 SCHEMA_VERSION = 1
 FEED_TITLE = "大厂技术报告"
-SOURCE_NOTE = "公开技术报告、系统卡与模型论文的独立索引；仅收录元数据与官方链接，不镜像全文，也不计入 CCF A/B 论文库统计。"
+SOURCE_NOTE = "收录企业及其研究团队发布的技术报告、系统卡、论文、工程博客与版本说明。每条提供元数据、中文摘要和原文链接，独立于 CCF A/B 论文库。"
 KINDS = {
     "tech_report": "技术报告",
     "system_card": "系统卡",

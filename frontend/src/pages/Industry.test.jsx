@@ -24,9 +24,9 @@ const feed = {
 beforeEach(() => loadIndustryFeed.mockResolvedValue(feed));
 afterEach(() => vi.restoreAllMocks());
 
-function mount() {
+function mount(path = "/") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0, gcTime: 0 } } });
-  return render(<QueryClientProvider client={client}><MemoryRouter><Industry /></MemoryRouter></QueryClientProvider>);
+  return render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[path]}><Industry /></MemoryRouter></QueryClientProvider>);
 }
 
 it("lists DeepSeek first and filters by organization and report type", async () => {
@@ -52,4 +52,19 @@ it("searches titles and topics with the same static feed", async () => {
   expect(screen.getByText("DeepSeek-R1 incentivizes reasoning in LLMs through reinforcement learning")).toBeInTheDocument();
   expect(screen.queryByText("GPT-4 Technical Report")).not.toBeInTheDocument();
   expect(screen.queryByRole("heading", { name: "OpenAI" })).not.toBeInTheDocument();
+});
+
+it("opens an Agent topic link and keeps the selected organization when the topic is cleared", async () => {
+  const article = { ...reports[0], id: "deepseek-agents", title: "Agents in production", kind: "blog", tags: ["智能体"] };
+  loadIndustryFeed.mockResolvedValueOnce({ ...feed, reports: [...reports, article] });
+  mount("/industry?topic=agents&org=deepseek");
+  const toggle = await screen.findByRole("checkbox", { name: "Agent 技术文章" });
+  expect(toggle).toBeChecked();
+  expect(screen.getByRole("link", { name: article.title })).toBeVisible();
+  expect(screen.queryByText("DeepSeek-V3 Technical Report")).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("报告类型"), { target: { value: "tech_report" } });
+  expect(screen.getByText("没有匹配的技术报告")).toBeVisible();
+  fireEvent.click(toggle);
+  expect(screen.getByText("DeepSeek-V3 Technical Report")).toBeVisible();
+  expect(screen.queryByText("GPT-4 Technical Report")).not.toBeInTheDocument();
 });

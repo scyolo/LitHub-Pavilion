@@ -932,6 +932,8 @@ fieldset.filter-group { padding-top: 10px; margin-top: 15px; }
 .industry-toolbar { display: flex; gap: 12px; align-items: center; padding: 17px 20px 12px; border-bottom: 1px solid var(--border-soft); }
 .industry-toolbar .search-input { flex: 1; min-width: 180px; }
 .industry-toolbar select { max-width: 220px; font-size: 12px; }
+.industry-topic-filter { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; white-space: nowrap; color: var(--text); font-size: 13px; cursor: pointer; }
+.industry-topic-filter input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent-solid); }
 .industry-org-strip { display: flex; gap: 7px; overflow-x: auto; padding: 12px 20px 16px; }
 .industry-org-strip button { display: inline-flex; gap: 7px; align-items: center; flex: 0 0 auto; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; color: var(--muted); font-size: 12px; background: var(--field); }
 .industry-org-strip button span { font-size: 10px; color: var(--subtle); font-variant-numeric: tabular-nums; }

@@ -1,9 +1,11 @@
 import csv
+import json
 
 import pytest
 
 from scripts.build_industry_data import (
     DEFAULT_ORGS,
+    DEFAULT_OUTPUT,
     DEFAULT_REPORTS,
     ORG_COLUMNS,
     REPORT_COLUMNS,
@@ -39,8 +41,8 @@ def raw_report(**overrides):
 def test_seed_catalog_has_expected_shape_and_unique_identities():
     orgs, reports = seeds()
     assert len(orgs) == 29
-    assert len(reports) == 159
-    assert sum(report["org"] == "deepseek" for report in reports) == 29
+    assert len(reports) == 204
+    assert sum(report["org"] == "deepseek" for report in reports) == 32
     assert len({report["id"] for report in reports}) == len(reports)
     assert all(report["url"].startswith("https://") for report in reports)
     assert all((report["arxiv_id"] is not None) == ("arxiv.org" in report["url"]) for report in reports)
@@ -53,15 +55,21 @@ def test_feed_stats_ordering_and_org_counts():
     orgs, reports = seeds()
     feed = build_feed(orgs, reports, generated_at="2026-10-28T00:00:00Z")
     assert feed["generated_at"] == "2026-10-28T00:00:00Z"
-    assert feed["stats"]["reports"] == 159
+    assert feed["stats"]["reports"] == len(reports)
     assert feed["stats"]["orgs"] == 29
-    assert feed["stats"]["latest"] == "2026-11-19"
+    assert feed["stats"]["latest"] == "2026-12-04"
     assert feed["orgs"][0]["code"] == "deepseek"
-    assert feed["orgs"][0]["count"] == 29
-    assert feed["reports"][0]["id"] == "beam-model"
+    assert feed["orgs"][0]["count"] == 32
+    assert feed["reports"][0]["id"] == "minimax-m4-compute"
     published = [report["published"] for report in feed["reports"]]
     assert published == sorted(published, reverse=True)
     assert sum(org["count"] for org in feed["orgs"]) == len(feed["reports"])
+
+
+def test_published_industry_feed_matches_the_curated_seeds():
+    orgs, reports = seeds()
+    published = json.loads(DEFAULT_OUTPUT.read_text(encoding="utf-8"))
+    assert published == build_feed(orgs, reports, generated_at=published["generated_at"])
 
 
 def test_report_validation_rejects_broken_identity_and_links(tmp_path):

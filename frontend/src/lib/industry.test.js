@@ -41,4 +41,12 @@ describe("industry report feed", () => {
     expect(kindLabel("journal_article")).toBe("期刊论文");
     expect(kindLabel("other")).toBe("other");
   });
+
+  it("matches the Agent topic by exact tag and combines it with text, type and organization", () => {
+    const tagged = { ...reports[0], title: "生产实践", tags: ["智能体", "工程"] };
+    const similar = { ...reports[0], id: "framework", title: "智能体生产实践", tags: ["智能体框架"] };
+    const rows = [tagged, similar, { ...tagged, id: "other-type", kind: "blog" }, { ...tagged, id: "other-org", org: "openai" }];
+    expect(filterReports(rows, orgs, { topic: "agents", q: "生产", kind: tagged.kind, org: tagged.org })).toEqual([tagged]);
+    expect(filterReports(rows, orgs, { topic: "agents", q: "不存在" })).toEqual([]);
+  });
 });
