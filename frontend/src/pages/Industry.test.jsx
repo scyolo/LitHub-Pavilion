@@ -45,6 +45,14 @@ it("lists DeepSeek first and filters by organization and report type", async () 
   expect(screen.queryByText("GPT-4 Technical Report")).not.toBeInTheDocument();
 });
 
+it("opens the Agent topic from the summary shortcut", async () => {
+  mount();
+  await screen.findByRole("heading", { name: "深度求索" });
+  fireEvent.click(screen.getByRole("button", { name: "查看专题" }));
+  expect(screen.getByRole("checkbox", { name: "Agent 开发" })).toBeChecked();
+  expect(screen.getByText("没有匹配的技术报告")).toBeVisible();
+});
+
 it("keeps the query while composing Chinese text and filters after confirmation", async () => {
   mount();
   await screen.findByRole("heading", { name: "深度求索" });
@@ -64,7 +72,7 @@ it("opens an Agent topic link and keeps the selected organization when the topic
   const article = { ...reports[0], id: "deepseek-agents", title: "Agents in production", kind: "blog", tags: ["智能体"] };
   loadIndustryFeed.mockResolvedValueOnce({ ...feed, reports: [...reports, article] });
   mount("/industry?topic=agents&org=deepseek");
-  const toggle = await screen.findByRole("checkbox", { name: "Agent 技术文章" });
+  const toggle = await screen.findByRole("checkbox", { name: "Agent 开发" });
   expect(toggle).toBeChecked();
   expect(screen.getByRole("link", { name: article.title })).toBeVisible();
   expect(screen.queryByText("DeepSeek-V3 Technical Report")).not.toBeInTheDocument();

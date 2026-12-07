@@ -36,24 +36,25 @@ export default function Industry() {
   const filtered = useMemo(() => filterReports(reports, orgs, { org, kind, topic, q }), [data, org, kind, topic, q]);
   const groups = useMemo(() => groupReports(filtered, orgs), [filtered, orgs]);
   const activeOrg = orgs.find(item => item.code === org);
-  const resultsTitle = activeOrg?.name || (topic ? "Agent 技术文章" : "全部机构");
+  const resultsTitle = activeOrg?.name || (topic ? "Agent 开发" : "全部机构");
   const years = Object.keys(data?.stats?.by_year || {});
   const coverage = years.length ? (years[0] === years[years.length - 1] ? years[0] : `${years[0]}–${years[years.length - 1]}`) : "—";
   const cardCount = data ? (data.stats.by_kind.system_card || 0) + (data.stats.by_kind.model_card || 0) : 0;
+  const agentCount = reports.filter(report => report.tags.includes("智能体")).length;
   return <div className="industry-page page-enter">
-    <section className="page-heading"><div><div className="eyebrow"><span className="tiny-line" />INDUSTRY REPORTS</div><h1>从模型到系统，<span>读一手报告。</span></h1><p>按机构浏览技术报告、系统卡、模型论文、工程博客和发布说明。</p></div><div className="heading-actions"><Link className="button secondary small-button" to={paperHref(null, { direction: "llm" })}>浏览 LLM 论文</Link><button className="button secondary small-button" onClick={() => query.refetch()} disabled={query.isFetching}><Icon name="refresh" size={15} className={query.isFetching ? "spin" : ""} />刷新目录</button></div></section>
+    <section className="page-heading"><div><div className="eyebrow"><span className="tiny-line" />INDUSTRY REPORTS</div><h1>从模型到系统，<span>读一手报告。</span></h1><p>按机构浏览技术报告、系统卡、模型论文、Agent 开发文章与发布说明。</p></div><div className="heading-actions"><Link className="button secondary small-button" to={paperHref(null, { direction: "llm" })}>浏览 LLM 论文</Link><button className="button secondary small-button" onClick={() => query.refetch()} disabled={query.isFetching}><Icon name="refresh" size={15} className={query.isFetching ? "spin" : ""} />刷新目录</button></div></section>
     {query.isPending ? <LoadingState rows={3} /> : query.error ? <ErrorState message={query.error.message} onRetry={() => query.refetch()} /> : <>
       <section className="industry-summary" aria-label="大厂技术报告概览">
         <div className="industry-summary-main"><span className="industry-summary-icon"><Icon name="sparkles" size={25} /></span><div><span className="eyebrow">CURATED INDUSTRY REPORTS</span><strong>{number(data.stats.reports)} <small>份公开报告</small></strong><p>{number(data.stats.orgs)} 家机构 · 覆盖 {coverage} 年 · 仅索引官方元数据</p></div></div>
         <div className="industry-summary-stat"><small>报告构成</small><strong>{number(data.stats.by_kind.tech_report || 0)}<span>份技术报告</span></strong><p>{number(data.stats.by_kind.paper || 0)} 篇研究论文 · {number(cardCount)} 份系统卡 / 模型卡</p></div>
-        <div className="industry-summary-next"><small>最新收录</small><strong>{formatDate(data.stats.latest)}</strong><p>DeepSeek 与国内外主要大厂</p></div>
+        <div className="industry-summary-next"><small>Agent 开发</small><strong>{number(agentCount)}<span>份第一方资料</span></strong><p><button type="button" className="text-button" onClick={() => setFilter("topic", "agents")}>查看专题</button> · 最新收录 {formatDate(data.stats.latest)}</p></div>
       </section>
       <div className="industry-source-note"><Icon name="info" size={16} /><p><strong>独立静态目录。</strong> 数据生成于 {formatDate(data.generated_at, true)}；只收录公开元数据与官方链接，不镜像全文，也不计入 CCF A/B 论文库统计。机构按本目录收录量排列。</p></div>
       <section className="industry-workbench panel" aria-label="筛选大厂技术报告">
         <div className="industry-toolbar">
           <SearchInput value={q} label="搜索大厂技术报告" onCommit={value => setFilter("q", value)} placeholder="模糊搜索机构、标题、主题或年份，不区分大小写…" />
           <select aria-label="报告类型" value={kind} onChange={event => setFilter("kind", event.target.value)}><option value="">全部类型</option>{Object.entries(REPORT_KINDS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
-          <label className="industry-topic-filter"><input type="checkbox" checked={topic === "agents"} onChange={event => setFilter("topic", event.target.checked ? "agents" : "")} />Agent 技术文章</label>
+          <label className="industry-topic-filter"><input type="checkbox" checked={topic === "agents"} onChange={event => setFilter("topic", event.target.checked ? "agents" : "")} />Agent 开发</label>
         </div>
         <div className="industry-org-strip" role="group" aria-label="按机构筛选"><button aria-pressed={!org} className={!org ? "active" : ""} onClick={() => setFilter("org", "")}>全部机构<span>{number(data.stats.reports)}</span></button>{orgs.map(item => <button key={item.code} aria-pressed={org === item.code} className={org === item.code ? "active" : ""} onClick={() => setFilter("org", org === item.code ? "" : item.code)}>{item.name}<span>{number(item.count)}</span></button>)}</div>
       </section>

@@ -3,20 +3,20 @@ deepseek,深度求索,DeepSeek,中国,通用大模型、DeepInfer 推理框架�
 openai,OpenAI,OpenAI,美国,通用大模型与多模态系统、Codex 编码智能体及部署工程
 anthropic,Anthropic,Anthropic,美国,Claude 模型与安全对齐、Claude Code 编码智能体及 Claude 平台工程
 google,Google,Google,美国,Google Research、Google DeepMind、Google Cloud 和 Google Developers 的模型研究与智能体工程
-meta,Meta AI,Meta AI,美国,Llama 与视觉基础模型
+meta,Meta AI,Meta AI,美国,Llama 与视觉基础模型、Agents Research Environments 智能体评测环境
 alibaba,阿里巴巴,Alibaba,中国,通义 Qwen 开源模型与工具、Qoder 编码智能体及阿里云基础设施
 bytedance,字节跳动,ByteDance,中国,Seed 多模态模型与 GUI 智能体、火山引擎智能体基础设施
-baidu,百度,BAIDU ERNIE,中国,知识增强预训练
+baidu,百度,BAIDU ERNIE,中国,ERNIE 知识增强预训练与千帆 AppBuilder 智能体开发
 tencent,腾讯,Tencent,中国,腾讯混元、微信视觉、腾讯元宝等团队的模型、检索与智能体研究
-moonshot,月之暗面,Moonshot AI,中国,Kimi 长上下文与推理模型
-zhipu,智谱 AI,Zhipu AI,中国,GLM 与 CogVLM 系列
+moonshot,月之暗面,Moonshot AI,中国,Kimi 长上下文与推理模型、Kimi Code 编码智能体
+zhipu,智谱 AI,Zhipu AI,中国,GLM 与 CogVLM 系列、AgentBench 智能体评测
 minimax,MiniMax,MiniMax,中国,M 系列长上下文模型与智能体强化学习、H3 系列多模态生成
-mistral,Mistral AI,Mistral AI,法国,高效开源语言模型
+mistral,Mistral AI,Mistral AI,法国,高效开源语言模型与 Agents API 智能体开发
 microsoft,微软,Microsoft,美国,Microsoft Research 的模型研究与 Microsoft Agent Framework 的智能体工程
-nvidia,NVIDIA,NVIDIA,美国,GPU 加速与开源模型
+nvidia,NVIDIA,NVIDIA,美国,GPU 加速、开源模型与 NeMo Agent Toolkit 智能体工具链
 apple,Apple,Apple,美国,端侧与隐私保护模型
 allenai,艾伦人工智能研究所,Allen Institute for AI (Ai2),美国,完全开放的语言模型
-shanghaiai,上海人工智能实验室,Shanghai AI Laboratory,中国,InternLM 与 InternVL
+shanghaiai,上海人工智能实验室,Shanghai AI Laboratory,中国,InternLM 与 InternVL、Lagent 与 MindSearch 智能体框架
 01ai,零一万物,01.AI,中国,Yi 双语基础模型
 baichuan,百川智能,Baichuan AI,中国,开源双语大模型
 huawei,华为,Huawei,中国,盘古大模型、昇腾计算与华为云 AgentArts 智能体工程

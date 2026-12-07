@@ -41,8 +41,8 @@ def raw_report(**overrides):
 def test_seed_catalog_has_expected_shape_and_unique_identities():
     orgs, reports = seeds()
     assert len(orgs) == 29
-    assert len(reports) == 204
-    assert sum(report["org"] == "deepseek" for report in reports) == 32
+    assert len(reports) == 351
+    assert sum(report["org"] == "deepseek" for report in reports) == 49
     assert len({report["id"] for report in reports}) == len(reports)
     assert all(report["url"].startswith("https://") for report in reports)
     assert all((report["arxiv_id"] is not None) == ("arxiv.org" in report["url"]) for report in reports)
@@ -58,8 +58,10 @@ def test_feed_stats_ordering_and_org_counts():
     assert feed["stats"]["reports"] == len(reports)
     assert feed["stats"]["orgs"] == 29
     assert feed["stats"]["latest"] == "2026-12-04"
-    assert feed["orgs"][0]["code"] == "deepseek"
-    assert feed["orgs"][0]["count"] == 32
+    assert feed["orgs"][0]["code"] == "google"
+    assert feed["orgs"][0]["count"] == 60
+    assert feed["orgs"][1]["code"] == "deepseek"
+    assert feed["orgs"][1]["count"] == 49
     assert feed["reports"][0]["id"] == "minimax-m4-compute"
     published = [report["published"] for report in feed["reports"]]
     assert published == sorted(published, reverse=True)
