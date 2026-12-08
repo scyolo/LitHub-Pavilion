@@ -70,19 +70,12 @@
 .mythic-motion:hover { border-color: var(--realm-gold); }
 .mythic-motion:disabled { cursor: default; opacity: .7; }
 /* Animate just the atmosphere, not the content or the richly detailed buildings. */
-.court-cloud-distant { animation: cloud-drift 31s ease-in-out infinite alternate; }
-.court-cloud-near { animation: cloud-drift 24s ease-in-out -12s infinite alternate-reverse; }
-.court-cloud-front { animation: cloud-drift 35s ease-in-out -17s infinite alternate; }
-.court-cranes { animation: crane-flight 24s ease-in-out infinite alternate; }
-.court-dust { animation: star-shimmer 9s ease-in-out infinite alternate; }
 .sky-stars { animation: star-shimmer 11s ease-in-out infinite alternate; }
 .sky-galaxy { animation: star-shimmer 14s ease-in-out -7s infinite alternate-reverse; }
 .sky-orbit { transform-origin: 1054px 274px; animation: celestial-revolution 220s linear infinite; }
 .sky-polaris { animation: star-shimmer 8s ease-in-out infinite alternate; }
 .sky-comet { animation: comet-passage 22s linear infinite; }
 .mythic-hero[data-motion="paused"] * { animation-play-state: paused !important; }
-@keyframes cloud-drift { from { transform: translateX(-12px); } to { transform: translateX(18px); } }
-@keyframes crane-flight { from { transform: translate(0, 0); } to { transform: translate(-15px, -5px); } }
 @keyframes star-shimmer { from { opacity: .5; } to { opacity: 1; } }
 @keyframes celestial-revolution { to { transform: rotate(360deg); } }
 @keyframes comet-passage { 0%, 82% { opacity: 0; transform: translate(40px, -20px); } 84% { opacity: .75; } 90%, 100% { opacity: 0; transform: translate(-160px, 80px); } }
