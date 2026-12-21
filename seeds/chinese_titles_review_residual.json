@@ -1,0 +1,736 @@
+{
+  "version": 1,
+  "policy": "本文件仅包含本轮剩余高风险词形中可据原题与可用摘要明确修订的候选，保留技术方法名；重复短语可能合法，不按字符串自动替换。未纳入含混的 public campaign 与未逐题确定译法的破折号异常，不代表剩余机译已逐篇复核。",
+  "entries": [
+    {
+      "paper_id": 23351,
+      "title": "Understanding LLM Performance Degradation in Multi-Instance Processing: The Roles of Instance Count and Context Length",
+      "year": 2026,
+      "venue": "ACL",
+      "official_url": "https://doi.org/10.18653/v1/2026.acl-long.1470",
+      "title_zh": "理解多实例处理中的 LLM 性能退化：实例数量与上下文长度的作用",
+      "translation_note": "人工对照英文原题及数据库可用摘要，修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://aclanthology.org/2026.acl-long.1470/"
+    },
+    {
+      "paper_id": 121440,
+      "title": "From Collapse to Control: Understanding and Extending Context Length in Emerging Hybrid Models via Universal Position Interpolation",
+      "year": 2026,
+      "venue": "ICLR",
+      "official_url": "https://openreview.net/forum?id=MjmORKLHUI",
+      "title_zh": "从崩溃到控制：通过通用位置插值理解并扩展新兴混合模型的上下文长度",
+      "translation_note": "人工对照英文原题（数据库无摘要），修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://openreview.net/forum?id=MjmORKLHUI"
+    },
+    {
+      "paper_id": 364429,
+      "title": "ByteScale: Communication-Efficient Scaling of LLM Training with a 2048K Context Length on 16384 GPUs",
+      "year": 2025,
+      "venue": "SIGCOMM",
+      "official_url": "https://doi.org/10.1145/3718958.3754352",
+      "title_zh": "ByteScale：在 16,384 块 GPU 上以高通信效率扩展 2,048K 上下文长度的 LLM 训练",
+      "translation_note": "人工对照英文原题及数据库可用摘要，修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://doi.org/10.1145/3718958.3754352"
+    },
+    {
+      "paper_id": 26320,
+      "title": "When Long Helps Short: How Context Length in Supervised Fine-tuning Affects Behavior of Large Language Models",
+      "year": 2025,
+      "venue": "EMNLP",
+      "official_url": "https://doi.org/10.18653/v1/2025.emnlp-main.522",
+      "title_zh": "当长上下文有益于短文本：监督微调中的上下文长度如何影响大语言模型行为",
+      "translation_note": "人工对照英文原题及数据库可用摘要，修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://aclanthology.org/2025.emnlp-main.522/"
+    },
+    {
+      "paper_id": 77701,
+      "title": "KVQuant: Towards 10 Million Context Length LLM Inference with KV Cache Quantization",
+      "year": 2024,
+      "venue": "NeurIPS",
+      "official_url": "https://papers.nips.cc/paper_files/paper/2024/hash/028fcbcf85435d39a40c4d61b42c99a4-Abstract-Conference.html",
+      "title_zh": "KVQuant：借助 KV Cache 量化迈向 1,000 万上下文长度的 LLM 推理",
+      "translation_note": "人工对照英文原题（数据库无摘要），修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://papers.nips.cc/paper_files/paper/2024/hash/028fcbcf85435d39a40c4d61b42c99a4-Abstract-Conference.html"
+    },
+    {
+      "paper_id": 197013,
+      "title": "Celebrity Endorsement in the AI Era: How Synthetic Endorsements Featuring Living and Deceased Celebrities Shape Brand Opportunism Across Campaign Purposes",
+      "year": 2026,
+      "venue": "IJHCI",
+      "official_url": "https://doi.org/10.1080/10447318.2026.2736910",
+      "title_zh": "AI 时代的名人代言：涉及在世与已故名人的合成代言如何影响不同营销目标下的品牌机会主义",
+      "translation_note": "人工对照英文原题（数据库无摘要），修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://doi.org/10.1080/10447318.2026.2736910"
+    },
+    {
+      "paper_id": 427574,
+      "title": "Follow the COMPASS: Reasoning-Guided Advertiser Bid Modeling for Campaign Simulation under Auction Dynamics",
+      "year": 2026,
+      "venue": "CIKM",
+      "official_url": "https://doi.org/10.1145/3799682.3840990",
+      "title_zh": "Follow the COMPASS：拍卖动态下由推理引导的广告商竞价建模，用于营销活动模拟",
+      "translation_note": "人工对照英文原题及数据库可用摘要，修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://doi.org/10.1145/3799682.3840990"
+    },
+    {
+      "paper_id": 22323,
+      "title": "MPCache: MPC-Friendly KV Cache Eviction for Efficient Private LLM Inference",
+      "year": 2025,
+      "venue": "NeurIPS",
+      "official_url": "https://doi.org/10.52202/085713-3251",
+      "title_zh": "MPCache：适配 MPC 的 KV Cache 驱逐，用于高效隐私保护 LLM 推理",
+      "translation_note": "人工对照英文原题及数据库可用摘要，修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://papers.nips.cc/paper_files/paper/2025/hash/8c2df4c35cdbee764ebb9e9d0acd5197-Abstract-Conference.html"
+    },
+    {
+      "paper_id": 270699,
+      "title": "MuCamp: Generating Cyber Campaign Variants via TTP Synonym Replacement for Group Attribution",
+      "year": 2025,
+      "venue": "TIFS",
+      "official_url": "https://doi.org/10.1109/tifs.2025.3578233",
+      "title_zh": "MuCamp：通过 TTP 同义词替换生成网络攻击活动变体以进行团伙归因",
+      "translation_note": "人工对照英文原题（数据库无摘要），修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://doi.org/10.1109/tifs.2025.3578233"
+    },
+    {
+      "paper_id": 418339,
+      "title": "NOSA: Native and Offloadable Sparse Attention",
+      "year": 2026,
+      "venue": "EMNLP",
+      "official_url": "https://doi.org/10.18653/2026.emnlp-main.279",
+      "title_zh": "NOSA：原生且可卸载的稀疏注意力",
+      "translation_note": "人工对照英文原题及数据库可用摘要，修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://aclanthology.org/2026.emnlp-main.279/"
+    },
+    {
+      "paper_id": 26262,
+      "title": "Antibody Design and Optimization with Multi-scale Equivariant Graph Diffusion Models for Accurate Complex Antigen Binding",
+      "year": 2025,
+      "venue": "IJCAI",
+      "official_url": "https://doi.org/10.24963/ijcai.2025/303",
+      "title_zh": "借助多尺度等变图扩散模型设计并优化抗体，以实现复杂抗原的精准结合",
+      "translation_note": "人工对照英文原题及数据库可用摘要，修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://www.ijcai.org/proceedings/2025/303"
+    },
+    {
+      "paper_id": 352953,
+      "title": "OFC: An Original Congestion-Based Fine-grained Priority Flow Control",
+      "year": 2024,
+      "venue": "SECON",
+      "official_url": "https://doi.org/10.1109/secon64284.2024.10934869",
+      "title_zh": "OFC：基于 Original Congestion 的细粒度优先级流量控制",
+      "translation_note": "人工对照英文原题（数据库无摘要），修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。原题 Original Congestion 的具体技术命名有歧义，保留英文以避免将 original 误译为原装。",
+      "source_url": "https://doi.org/10.1109/secon64284.2024.10934869"
+    },
+    {
+      "paper_id": 79763,
+      "title": "Graph neural networks and non-commuting operators",
+      "year": 2024,
+      "venue": "NeurIPS",
+      "official_url": "https://papers.nips.cc/paper_files/paper/2024/hash/ad9964b731bc7b5621a83c7869fc653b-Abstract-Conference.html",
+      "title_zh": "图神经网络与非交换算子",
+      "translation_note": "人工对照英文原题（数据库无摘要），修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://papers.nips.cc/paper_files/paper/2024/hash/ad9964b731bc7b5621a83c7869fc653b-Abstract-Conference.html"
+    },
+    {
+      "paper_id": 244468,
+      "title": "Rational power series in several noncommuting variables and the Skolem–Mahler–Lech theorem",
+      "year": 2024,
+      "venue": "TCS",
+      "official_url": "https://doi.org/10.1016/j.tcs.2024.114540",
+      "title_zh": "多个非交换变量中的有理幂级数与 Skolem–Mahler–Lech 定理",
+      "translation_note": "人工对照英文原题（数据库无摘要），修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://doi.org/10.1016/j.tcs.2024.114540"
+    },
+    {
+      "paper_id": 88997,
+      "title": "LiteVGGT: Boosting Vanilla VGGT via Geometry-aware Cached Token Merging",
+      "year": 2026,
+      "venue": "CVPR",
+      "official_url": "https://openaccess.thecvf.com/content/CVPR2026/html/Shu_LiteVGGT_Boosting_Vanilla_VGGT_via_Geometry-aware_Cached_Token_Merging_CVPR_2026_paper.html",
+      "title_zh": "LiteVGGT：通过几何感知缓存 Token 合并加速标准 VGGT",
+      "translation_note": "人工对照英文原题及数据库可用摘要，修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://openaccess.thecvf.com/content/CVPR2026/html/Shu_LiteVGGT_Boosting_Vanilla_VGGT_via_Geometry-aware_Cached_Token_Merging_CVPR_2026_paper.html"
+    },
+    {
+      "paper_id": 89156,
+      "title": "Bias In, Bias Out? Finding Unbiased Subnetworks in Vanilla Models",
+      "year": 2026,
+      "venue": "CVPR",
+      "official_url": "https://openaccess.thecvf.com/content/CVPR2026/html/De_Moura_Matos_Bias_In_Bias_Out_Finding_Unbiased_Subnetworks_in_Vanilla_Models_CVPR_2026_paper.html",
+      "title_zh": "Bias In, Bias Out？在标准模型中寻找无偏子网络",
+      "translation_note": "人工对照英文原题及数据库可用摘要，修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://openaccess.thecvf.com/content/CVPR2026/html/De_Moura_Matos_Bias_In_Bias_Out_Finding_Unbiased_Subnetworks_in_Vanilla_Models_CVPR_2026_paper.html"
+    },
+    {
+      "paper_id": 137971,
+      "title": "Volume Transformer: Revisiting Vanilla Transformers for 3D Scene Understanding",
+      "year": 2026,
+      "venue": "ECCV",
+      "official_url": "https://eccv.ecva.net/virtual/2026/poster/5832",
+      "title_zh": "Volume Transformer：重新审视用于 3D 场景理解的标准 Transformer",
+      "translation_note": "人工对照英文原题（数据库无摘要），修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://eccv.ecva.net/virtual/2026/poster/5832"
+    },
+    {
+      "paper_id": 336644,
+      "title": "Localization-Grounded Supervision: Revisiting Vanilla SFT of Large Vision-Language Models for Medical Image Analysis",
+      "year": 2026,
+      "venue": "MICCAI",
+      "official_url": "https://doi.org/10.1007/978-3-032-38062-3_33",
+      "title_zh": "基于定位的监督：重新审视用于医学图像分析的大型视觉语言模型标准 SFT",
+      "translation_note": "人工对照英文原题（数据库无摘要），修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://doi.org/10.1007/978-3-032-38062-3_33"
+    },
+    {
+      "paper_id": 94540,
+      "title": "Improving Value Estimation Critically Enhances Vanilla Policy Gradient",
+      "year": 2025,
+      "venue": "ICML",
+      "official_url": "https://proceedings.mlr.press/v267/wang25em.html",
+      "title_zh": "提升价值估计能显著增强标准策略梯度",
+      "translation_note": "人工对照英文原题及数据库可用摘要，修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://proceedings.mlr.press/v267/wang25em.html"
+    },
+    {
+      "paper_id": 214991,
+      "title": "A Wasserstein perspective of Vanilla GANs",
+      "year": 2025,
+      "venue": "Neural Networks",
+      "official_url": "https://doi.org/10.1016/j.neunet.2024.106770",
+      "title_zh": "标准 GAN 的 Wasserstein 视角",
+      "translation_note": "人工对照英文原题（数据库无摘要），修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://doi.org/10.1016/j.neunet.2024.106770"
+    },
+    {
+      "paper_id": 322258,
+      "title": "Coresets for Robust Clustering via Black-Box Reductions to Vanilla Case",
+      "year": 2025,
+      "venue": "ICALP",
+      "official_url": "https://doi.org/10.4230/lipics.icalp.2025.101",
+      "title_zh": "通过黑盒归约至标准情形构造鲁棒聚类的核心集",
+      "translation_note": "人工对照英文原题及数据库可用摘要，修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://drops.dagstuhl.de/entities/document/10.4230/LIPIcs.ICALP.2025.101"
+    },
+    {
+      "paper_id": 327010,
+      "title": "Vanilla Feature Distillation for Improving the Accuracy-Robustness Trade-Off in Adversarial Training",
+      "year": 2025,
+      "venue": "TDSC",
+      "official_url": "https://doi.org/10.1109/tdsc.2024.3411302",
+      "title_zh": "用于改善对抗训练中准确率与鲁棒性权衡的标准特征蒸馏",
+      "translation_note": "人工对照英文原题（数据库无摘要），修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://doi.org/10.1109/tdsc.2024.3411302"
+    },
+    {
+      "paper_id": 336105,
+      "title": "Revisit the Stability of Vanilla Federated Learning Under Diverse Conditions",
+      "year": 2025,
+      "venue": "MICCAI",
+      "official_url": "https://doi.org/10.1007/978-3-032-05185-1_51",
+      "title_zh": "重新审视不同条件下标准联邦学习的稳定性",
+      "translation_note": "人工对照英文原题（数据库无摘要），修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://doi.org/10.1007/978-3-032-05185-1_51"
+    },
+    {
+      "paper_id": 37252,
+      "title": "Sampling Multimodal Distributions with the Vanilla Score: Benefits of Data-Based Initialization",
+      "year": 2024,
+      "venue": "ICLR",
+      "official_url": "https://doi.org/10.48550/arxiv.2310.01762",
+      "title_zh": "利用标准 Score 函数采样多模态分布：基于数据的初始化的益处",
+      "translation_note": "人工对照英文原题及数据库可用摘要，修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://openreview.net/forum?id=oAMArMMQxb"
+    },
+    {
+      "paper_id": 82834,
+      "title": "Is Vanilla MLP in Neural Radiance Field Enough for Few-shot View Synthesis?",
+      "year": 2024,
+      "venue": "CVPR",
+      "official_url": "https://openaccess.thecvf.com/content/CVPR2024/html/Zhu_Is_Vanilla_MLP_in_Neural_Radiance_Field_Enough_for_Few-shot_CVPR_2024_paper.html",
+      "title_zh": "神经辐射场中的标准 MLP 足以用于小样本视图合成吗？",
+      "translation_note": "人工对照英文原题及数据库可用摘要，修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://openaccess.thecvf.com/content/CVPR2024/html/Zhu_Is_Vanilla_MLP_in_Neural_Radiance_Field_Enough_for_Few-shot_CVPR_2024_paper.html"
+    },
+    {
+      "paper_id": 96099,
+      "title": "Vanilla Bayesian Optimization Performs Great in High Dimensions",
+      "year": 2024,
+      "venue": "ICML",
+      "official_url": "https://proceedings.mlr.press/v235/hvarfner24a.html",
+      "title_zh": "标准贝叶斯优化在高维空间表现良好",
+      "translation_note": "人工对照英文原题及数据库可用摘要，修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://proceedings.mlr.press/v235/hvarfner24a.html"
+    },
+    {
+      "paper_id": 99836,
+      "title": "Vanilla Gradient Descent for Oblique Decision Trees",
+      "year": 2024,
+      "venue": "ECAI",
+      "official_url": "https://doi.org/10.3233/faia240607",
+      "title_zh": "用于斜决策树的标准梯度下降",
+      "translation_note": "人工对照英文原题（数据库无摘要），修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://doi.org/10.3233/faia240607"
+    },
+    {
+      "paper_id": 113550,
+      "title": "Boosting Vanilla Lightweight Vision Transformers via Re-parameterization",
+      "year": 2024,
+      "venue": "ICLR",
+      "official_url": "https://openreview.net/forum?id=3rmpixOjPS",
+      "title_zh": "通过重参数化增强标准轻量级视觉 Transformer",
+      "translation_note": "人工对照英文原题及数据库可用摘要，修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://openreview.net/forum?id=3rmpixOjPS"
+    },
+    {
+      "paper_id": 347738,
+      "title": "Detecting Hidden Communities by Power Iterations with Connections to Vanilla Spectral Algorithms",
+      "year": 2024,
+      "venue": "SODA",
+      "official_url": "https://doi.org/10.1137/1.9781611977912.33",
+      "title_zh": "通过幂迭代检测隐藏社群及其与标准谱算法的联系",
+      "translation_note": "人工对照英文原题（数据库无摘要），修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://doi.org/10.1137/1.9781611977912.33"
+    },
+    {
+      "paper_id": 390248,
+      "title": "Knowledge Distillation with Perturbed Loss: From a Vanilla Teacher to a Proxy Teacher",
+      "year": 2024,
+      "venue": "SIGKDD",
+      "official_url": "https://doi.org/10.1145/3637528.3671851",
+      "title_zh": "扰动损失下的知识蒸馏：从标准教师模型到代理教师模型",
+      "translation_note": "人工对照英文原题（数据库无摘要），修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://doi.org/10.1145/3637528.3671851"
+    },
+    {
+      "paper_id": 394633,
+      "title": "Is Vanilla Bayesian Optimization Enough for High-Dimensional Architecture Design Optimization?",
+      "year": 2024,
+      "venue": "ICCAD",
+      "official_url": "https://doi.org/10.1145/3676536.3676746",
+      "title_zh": "标准贝叶斯优化足以用于高维架构设计优化吗？",
+      "translation_note": "人工对照英文原题（数据库无摘要），修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://doi.org/10.1145/3676536.3676746"
+    },
+    {
+      "paper_id": 71235,
+      "title": "Revisit the Power of Vanilla Knowledge Distillation: from Small Scale to Large Scale",
+      "year": 2023,
+      "venue": "NeurIPS",
+      "official_url": "https://papers.nips.cc/paper_files/paper/2023/hash/204f828ba287fdecf41dd002e9a07d8c-Abstract-Conference.html",
+      "title_zh": "重新审视标准知识蒸馏的能力：从小规模到大规模",
+      "translation_note": "人工对照英文原题及数据库可用摘要，修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://papers.nips.cc/paper_files/paper/2023/hash/204f828ba287fdecf41dd002e9a07d8c-Abstract-Conference.html"
+    },
+    {
+      "paper_id": 76658,
+      "title": "Unleashing Vanilla Vision Transformer with Masked Image Modeling for Object Detection",
+      "year": 2023,
+      "venue": "ICCV",
+      "official_url": "https://openaccess.thecvf.com/content/ICCV2023/html/Fang_Unleashing_Vanilla_Vision_Transformer_with_Masked_Image_Modeling_for_Object_ICCV_2023_paper.html",
+      "title_zh": "通过掩码图像建模释放标准视觉 Transformer 的潜力以用于目标检测",
+      "translation_note": "人工对照英文原题（数据库无摘要），修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://openaccess.thecvf.com/content/ICCV2023/html/Fang_Unleashing_Vanilla_Vision_Transformer_with_Masked_Image_Modeling_for_Object_ICCV_2023_paper.html"
+    },
+    {
+      "paper_id": 9579,
+      "title": "DFWe: Efficient knowledge distillation of fine-tuned Whisper encoder for speech emotion recognition",
+      "year": 2026,
+      "venue": "PR",
+      "official_url": "https://doi.org/10.1016/j.patcog.2026.113161",
+      "title_zh": "DFWe：针对语音情感识别的微调 Whisper 编码器的高效知识蒸馏",
+      "translation_note": "人工对照英文原题（数据库无摘要），修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://doi.org/10.1016/j.patcog.2026.113161"
+    },
+    {
+      "paper_id": 236,
+      "title": "Intention-Guided Cognitive Reasoning for Egocentric Long-Term Action Anticipation",
+      "year": 2026,
+      "venue": "AAAI",
+      "official_url": "https://doi.org/10.1609/aaai.v40i21.38797",
+      "title_zh": "面向第一人称视角长期动作预测的意图引导认知推理",
+      "translation_note": "人工对照英文原题及数据库可用摘要，修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://ojs.aaai.org/index.php/AAAI/article/view/38797"
+    },
+    {
+      "paper_id": 55948,
+      "title": "EgoMotion: Hierarchical Vision-Language Learning and Diffusion for Egocentric Motion Generation",
+      "year": 2026,
+      "venue": "TPAMI",
+      "official_url": "https://doi.org/10.1109/tpami.2026.3736065",
+      "title_zh": "EgoMotion：用于第一人称动作生成的分层视觉语言学习与扩散",
+      "translation_note": "人工对照英文原题及数据库可用摘要，修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://doi.org/10.1109/tpami.2026.3736065"
+    },
+    {
+      "paper_id": 88332,
+      "title": "Reliable Policy Transfer for Safety-Aware End-to-End Driving with Deep Reinforcement Learning",
+      "year": 2026,
+      "venue": "CVPR",
+      "official_url": "https://openaccess.thecvf.com/content/CVPR2026/html/Borhan_Reliable_Policy_Transfer_for_Safety-Aware_End-to-End_Driving_with_Deep_Reinforcement_CVPR_2026_paper.html",
+      "title_zh": "基于深度强化学习的安全感知端到端驾驶的可靠策略迁移",
+      "translation_note": "人工对照英文原题（数据库无摘要），修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://openaccess.thecvf.com/content/CVPR2026/html/Borhan_Reliable_Policy_Transfer_for_Safety-Aware_End-to-End_Driving_with_Deep_Reinforcement_CVPR_2026_paper.html"
+    },
+    {
+      "paper_id": 116682,
+      "title": "VITA: Zero-Shot Value Functions via Test-Time Adaptation of Vision–Language Models",
+      "year": 2026,
+      "venue": "ICLR",
+      "official_url": "https://openreview.net/forum?id=V35oo1SVGH",
+      "title_zh": "VITA：通过视觉语言模型的测试时自适应构建零样本价值函数",
+      "translation_note": "人工对照英文原题（数据库无摘要），修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://openreview.net/forum?id=V35oo1SVGH"
+    },
+    {
+      "paper_id": 120597,
+      "title": "Skill Learning via Policy Diversity Yields Identifiable Representations for Reinforcement Learning",
+      "year": 2026,
+      "venue": "ICLR",
+      "official_url": "https://openreview.net/forum?id=xsPWWSod4M",
+      "title_zh": "通过策略多样性进行技能学习，获得用于强化学习的可辨识表示",
+      "translation_note": "人工对照英文原题（数据库无摘要），修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://openreview.net/forum?id=xsPWWSod4M"
+    },
+    {
+      "paper_id": 131683,
+      "title": "Causal-Adapter: Taming Text-to-Image Diffusion for Faithful Counterfactual Generation",
+      "year": 2026,
+      "venue": "ICML",
+      "official_url": "https://proceedings.mlr.press/v306/tong26g.html",
+      "title_zh": "Causal-Adapter：调控文生图扩散以实现忠实的反事实生成",
+      "translation_note": "人工对照英文原题及数据库可用摘要，修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://openreview.net/forum?id=si8F5lk6Kg"
+    },
+    {
+      "paper_id": 136205,
+      "title": "Beyond Language: Grounding Referring Expressions with Hand Pointing in Egocentric Vision",
+      "year": 2026,
+      "venue": "ECCV",
+      "official_url": "https://eccv.ecva.net/virtual/2026/poster/4119",
+      "title_zh": "超越语言：在第一人称视觉中通过手指指向定位指代表达",
+      "translation_note": "人工对照英文原题（数据库无摘要），修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://eccv.ecva.net/virtual/2026/poster/4119"
+    },
+    {
+      "paper_id": 142079,
+      "title": "Toward Personalized Differentially Private Learning for Decentralized Local Graphs",
+      "year": 2026,
+      "venue": "TKDE",
+      "official_url": "https://doi.org/10.1109/tkde.2026.3710808",
+      "title_zh": "面向去中心化局部图的个性化差分隐私学习",
+      "translation_note": "人工对照英文原题及数据库可用摘要，修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://doi.org/10.1109/tkde.2026.3710808"
+    },
+    {
+      "paper_id": 193529,
+      "title": "Toward Scalable ASL Education: Egocentric Stereo Sensing with LLM Feedback for Error-Aware Learning",
+      "year": 2026,
+      "venue": "CHI",
+      "official_url": "https://doi.org/10.1145/3772318.3790774",
+      "title_zh": "迈向可扩展的 ASL 教育：结合 LLM 反馈的第一人称双目感知以支持错误感知学习",
+      "translation_note": "人工对照英文原题及数据库可用摘要，修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://doi.org/10.1145/3772318.3790774"
+    },
+    {
+      "paper_id": 235728,
+      "title": "Prioritizing Expert-Like Transitions for Reward-Free Offline Imitation Learning",
+      "year": 2026,
+      "venue": "TASAE",
+      "official_url": "https://doi.org/10.1109/tase.2026.3697024",
+      "title_zh": "优先选择类专家转移以实现无奖励离线模仿学习",
+      "translation_note": "人工对照英文原题及数据库可用摘要，修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://doi.org/10.1109/tase.2026.3697024"
+    },
+    {
+      "paper_id": 437349,
+      "title": "Navigating the Last Mile: Evaluating Head- and Cane-Mounted Cameras for Egocentric Spatial Awareness",
+      "year": 2026,
+      "venue": "ISMAR",
+      "official_url": "https://doi.org/10.1109/ismar70079.2026.00029",
+      "title_zh": "导航最后一公里：评估头戴式和手杖安装式相机对第一人称空间感知的作用",
+      "translation_note": "人工对照英文原题及数据库可用摘要，修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://doi.org/10.1109/ismar70079.2026.00029"
+    },
+    {
+      "paper_id": 26037,
+      "title": "Iterated Belief Change as Learning",
+      "year": 2025,
+      "venue": "IJCAI",
+      "official_url": "https://doi.org/10.24963/ijcai.2025/520",
+      "title_zh": "将迭代信念修正视为学习",
+      "translation_note": "人工对照英文原题及数据库可用摘要，修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://www.ijcai.org/proceedings/2025/520"
+    },
+    {
+      "paper_id": 26114,
+      "title": "Egocentric Object-Interaction Anticipation with Retentive and Predictive Learning",
+      "year": 2025,
+      "venue": "IJCAI",
+      "official_url": "https://doi.org/10.24963/ijcai.2025/88",
+      "title_zh": "通过保留与预测学习实现第一人称物体交互预测",
+      "translation_note": "人工对照英文原题及数据库可用摘要，修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://www.ijcai.org/proceedings/2025/88"
+    },
+    {
+      "paper_id": 27754,
+      "title": "Position: In-House Evaluation Is Not Enough. Towards Robust Third-Party Evaluation and Flaw Disclosure for General-Purpose AI",
+      "year": 2025,
+      "venue": "ICML",
+      "official_url": "https://dblp.org/rec/conf/icml/LongpreKAKBSMGB25.html",
+      "title_zh": "观点：内部评估并不足够——迈向通用 AI 的稳健第三方评估与缺陷披露",
+      "translation_note": "人工对照英文原题（数据库无摘要），修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://dblp.org/rec/conf/icml/LongpreKAKBSMGB25.html"
+    },
+    {
+      "paper_id": 144451,
+      "title": "Knowledge-Enhanced Facial Expression Recognition With Emotional-to-Neutral Transformation",
+      "year": 2025,
+      "venue": "TMM",
+      "official_url": "https://doi.org/10.1109/tmm.2025.3604916",
+      "title_zh": "基于情绪到中性转换的知识增强面部表情识别",
+      "translation_note": "人工对照英文原题及数据库可用摘要，修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://doi.org/10.1109/tmm.2025.3604916"
+    },
+    {
+      "paper_id": 215825,
+      "title": "Degradation-Guided cross-consistent deep unfolding network for video restoration under diverse weathers",
+      "year": 2025,
+      "venue": "Neural Networks",
+      "official_url": "https://doi.org/10.1016/j.neunet.2025.107700",
+      "title_zh": "用于多样天气下视频复原的退化引导跨一致性深度展开网络",
+      "translation_note": "人工对照英文原题及数据库可用摘要，修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://doi.org/10.1016/j.neunet.2025.107700"
+    },
+    {
+      "paper_id": 34342,
+      "title": "Any2Graph: Deep End-To-End Supervised Graph Prediction With An Optimal Transport Loss",
+      "year": 2024,
+      "venue": "NeurIPS",
+      "official_url": "https://doi.org/10.52202/079017-3221",
+      "title_zh": "Any2Graph：采用最优传输损失的深度端到端监督图预测",
+      "translation_note": "人工对照英文原题及数据库可用摘要，修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://papers.nips.cc/paper_files/paper/2024/hash/b81a352c156ca123c30c740f147a4496-Abstract-Conference.html"
+    },
+    {
+      "paper_id": 70272,
+      "title": "Differentially Private Consensus for Second-Order Multiagent Systems With Quantized Communication",
+      "year": 2024,
+      "venue": "TNNLS",
+      "official_url": "https://doi.org/10.1109/tnnls.2022.3207470",
+      "title_zh": "量化通信下二阶多智能体系统的差分隐私一致性",
+      "translation_note": "人工对照英文原题（数据库无摘要），修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://doi.org/10.1109/tnnls.2022.3207470"
+    },
+    {
+      "paper_id": 99701,
+      "title": "Caveats and Solutions for Characterising General-Purpose AI",
+      "year": 2024,
+      "venue": "ECAI",
+      "official_url": "https://doi.org/10.3233/faia240459",
+      "title_zh": "刻画通用 AI 的注意事项与解决方案",
+      "translation_note": "人工对照英文原题（数据库无摘要），修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://doi.org/10.3233/faia240459"
+    },
+    {
+      "paper_id": 102741,
+      "title": "EgoLifter: Open-world 3D Segmentation for Egocentric Perception",
+      "year": 2024,
+      "venue": "ECCV",
+      "official_url": "https://doi.org/10.1007/978-3-031-72775-7_22",
+      "title_zh": "EgoLifter：面向第一人称感知的开放世界 3D 分割",
+      "translation_note": "人工对照英文原题（数据库无摘要），修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://www.ecva.net/papers/eccv_2024/papers_ECCV/html/6006_ECCV_2024_paper.php"
+    },
+    {
+      "paper_id": 146316,
+      "title": "Toward Egocentric Compositional Action Anticipation with Adaptive Semantic Debiasing",
+      "year": 2024,
+      "venue": "TOMM",
+      "official_url": "https://doi.org/10.1145/3633333",
+      "title_zh": "通过自适应语义去偏实现第一人称组合动作预测",
+      "translation_note": "人工对照英文原题（数据库无摘要），修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://doi.org/10.1145/3633333"
+    },
+    {
+      "paper_id": 150487,
+      "title": "Graph Contrastive Learning with Kernel Dependence Maximization for Social Recommendation",
+      "year": 2024,
+      "venue": "WWW",
+      "official_url": "https://doi.org/10.1145/3589334.3645412",
+      "title_zh": "用于社交推荐的核依赖最大化图对比学习",
+      "translation_note": "人工对照英文原题（数据库无摘要），修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://doi.org/10.1145/3589334.3645412"
+    },
+    {
+      "paper_id": 171592,
+      "title": "Simplified Physical Model‐based Balance‐preserving Motion Re‐targeting for Physical Simulation",
+      "year": 2024,
+      "venue": "CGF",
+      "official_url": "https://doi.org/10.1111/cgf.14996",
+      "title_zh": "用于物理仿真的简化物理模型驱动的保平衡动作重定向",
+      "translation_note": "人工对照英文原题（数据库无摘要），修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://doi.org/10.1111/cgf.14996"
+    },
+    {
+      "paper_id": 183342,
+      "title": "A geometry-driven neural topic model for trip purpose inference",
+      "year": 2024,
+      "venue": "GeoInformatica",
+      "official_url": "https://doi.org/10.1007/s10707-023-00504-6",
+      "title_zh": "用于出行目的推断的几何驱动神经主题模型",
+      "translation_note": "人工对照英文原题（数据库无摘要），修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://doi.org/10.1007/s10707-023-00504-6"
+    },
+    {
+      "paper_id": 32780,
+      "title": "RIO: A Benchmark for Reasoning Intention-Oriented Objects in Open Environments",
+      "year": 2023,
+      "venue": "NeurIPS",
+      "official_url": "https://doi.org/10.48550/arxiv.2310.17290",
+      "title_zh": "RIO：开放环境中面向意图的物体推理基准",
+      "translation_note": "人工对照英文原题及数据库可用摘要，修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://papers.nips.cc/paper_files/paper/2023/hash/8644353f7d307baaf29bc1e56fe8e0ec-Abstract-Datasets_and_Benchmarks.html"
+    },
+    {
+      "paper_id": 69260,
+      "title": "A Survey of Sim-to-Real Transfer Techniques Applied to Reinforcement Learning for Bioinspired Robots",
+      "year": 2023,
+      "venue": "TNNLS",
+      "official_url": "https://doi.org/10.1109/tnnls.2021.3112718",
+      "title_zh": "面向仿生机器人强化学习的 Sim-to-Real 迁移技术综述",
+      "translation_note": "人工对照英文原题（数据库无摘要），修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://doi.org/10.1109/tnnls.2021.3112718"
+    },
+    {
+      "paper_id": 101198,
+      "title": "A Hotelling-Downs Game for Strategic Candidacy with Binary Issues",
+      "year": 2023,
+      "venue": "AAMAS",
+      "official_url": "https://www.ifaamas.org/Proceedings/aamas2023/pdfs/p2076.pdf",
+      "title_zh": "二元议题下策略性参选的 Hotelling–Downs 博弈",
+      "translation_note": "人工对照英文原题（数据库无摘要），修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://www.ifaamas.org/Proceedings/aamas2023/pdfs/p2076.pdf"
+    },
+    {
+      "paper_id": 139881,
+      "title": "Oracle-Efficient Smoothed Online Learning for Piecewise Continuous Decision Making",
+      "year": 2023,
+      "venue": "COLT",
+      "official_url": "https://proceedings.mlr.press/v195/block23b.html",
+      "title_zh": "面向分段连续决策的 Oracle 高效平滑在线学习",
+      "translation_note": "人工对照英文原题及数据库可用摘要，修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://proceedings.mlr.press/v195/block23b.html"
+    },
+    {
+      "paper_id": 150842,
+      "title": "User Retention-oriented Recommendation with Decision Transformer",
+      "year": 2023,
+      "venue": "WWW",
+      "official_url": "https://doi.org/10.1145/3543507.3583418",
+      "title_zh": "基于 Decision Transformer 的用户留存导向推荐",
+      "translation_note": "人工对照英文原题（数据库无摘要），修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://doi.org/10.1145/3543507.3583418"
+    },
+    {
+      "paper_id": 232774,
+      "title": "Bi-Population Balancing Multi-Objective Algorithm for Fuzzy Flexible Job Shop With Energy and Transportation",
+      "year": 2024,
+      "venue": "TASAE",
+      "official_url": "https://doi.org/10.1109/tase.2023.3300922",
+      "title_zh": "兼顾能耗与运输的模糊柔性作业车间双种群平衡多目标算法",
+      "translation_note": "人工对照英文原题（数据库无摘要），修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://doi.org/10.1109/tase.2023.3300922"
+    },
+    {
+      "paper_id": 317059,
+      "title": "Toward Unbiased Multiple-Target Fuzzing with Path Diversity",
+      "year": 2024,
+      "venue": "USENIX Security",
+      "official_url": "https://www.usenix.org/conference/usenixsecurity24/presentation/rong",
+      "title_zh": "通过路径多样性实现无偏多目标模糊测试",
+      "translation_note": "人工对照英文原题及数据库可用摘要，修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://www.usenix.org/conference/usenixsecurity24/presentation/rong"
+    },
+    {
+      "paper_id": 283948,
+      "title": "Stochastic Digital-Twin Service Demand With Edge Response: An Incentive-Based Congestion Control Approach",
+      "year": 2023,
+      "venue": "TMC",
+      "official_url": "https://doi.org/10.1109/tmc.2021.3122013",
+      "title_zh": "具有边缘响应的随机数字孪生服务需求：基于激励的拥塞控制方法",
+      "translation_note": "人工对照英文原题（数据库无摘要），修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://doi.org/10.1109/tmc.2021.3122013"
+    },
+    {
+      "paper_id": 11197,
+      "title": "Learning embedded label-specific features for partial multi-label learning",
+      "year": 2026,
+      "venue": "PR",
+      "official_url": "https://doi.org/10.1016/j.patcog.2025.112005",
+      "title_zh": "面向部分多标签学习的嵌入式标签特定特征学习",
+      "translation_note": "人工对照英文原题（数据库无摘要），修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://doi.org/10.1016/j.patcog.2025.112005"
+    },
+    {
+      "paper_id": 11551,
+      "title": "Learning multi-agent communication via graph contrastive learning",
+      "year": 2026,
+      "venue": "PR",
+      "official_url": "https://doi.org/10.1016/j.patcog.2025.112093",
+      "title_zh": "通过图对比学习实现多智能体通信学习",
+      "translation_note": "人工对照英文原题（数据库无摘要），修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://doi.org/10.1016/j.patcog.2025.112093"
+    },
+    {
+      "paper_id": 216523,
+      "title": "Learning representations via dynamics-based behavioral similarity for deep reinforcement learning",
+      "year": 2026,
+      "venue": "Neural Networks",
+      "official_url": "https://doi.org/10.1016/j.neunet.2025.108468",
+      "title_zh": "通过基于动力学的行为相似性学习深度强化学习表示",
+      "translation_note": "人工对照英文原题及数据库可用摘要，修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://doi.org/10.1016/j.neunet.2025.108468"
+    },
+    {
+      "paper_id": 328287,
+      "title": "Learning Behavior Consistency-Based Backdoor Defense for Federated Learning",
+      "year": 2026,
+      "venue": "TDSC",
+      "official_url": "https://doi.org/10.1109/tdsc.2026.3711273",
+      "title_zh": "用于联邦学习的行为一致性后门防御学习",
+      "translation_note": "人工对照英文原题（数据库无摘要），修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://doi.org/10.1109/tdsc.2026.3711273"
+    },
+    {
+      "paper_id": 404056,
+      "title": "Learning View-Invariant Sign Language Representations via Dual-Stream Contrastive Learning",
+      "year": 2026,
+      "venue": "ICRA",
+      "official_url": "https://doi.org/10.1109/icra57385.2026.11696855",
+      "title_zh": "通过双流对比学习获得视角不变的手语表示",
+      "translation_note": "人工对照英文原题及数据库可用摘要，修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://doi.org/10.1109/icra57385.2026.11696855"
+    },
+    {
+      "paper_id": 417317,
+      "title": "Learning Long-Tailed Representations via Diversity-Enhanced Contrastive Learning",
+      "year": 2026,
+      "venue": "Neural Networks",
+      "official_url": "https://doi.org/10.1016/j.neunet.2026.109790",
+      "title_zh": "通过多样性增强对比学习获得长尾表示",
+      "translation_note": "人工对照英文原题（数据库无摘要），修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://doi.org/10.1016/j.neunet.2026.109790"
+    },
+    {
+      "paper_id": 230419,
+      "title": "Learning to Learn Better Unimodal Representations via Adaptive Multimodal Meta-Learning",
+      "year": 2023,
+      "venue": "TAC",
+      "official_url": "https://doi.org/10.1109/taffc.2022.3178231",
+      "title_zh": "通过自适应多模态元学习改善单模态表示学习",
+      "translation_note": "人工对照英文原题（数据库无摘要），修正明确的词义、术语或语序错误，保留方法名和成熟技术缩写。",
+      "source_url": "https://doi.org/10.1109/taffc.2022.3178231"
+    }
+  ]
+}

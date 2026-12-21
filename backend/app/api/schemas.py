@@ -56,6 +56,7 @@ class PaperPatchRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     directions: list[str] | None = Field(default=None, max_length=50)
     note: str | None = Field(default=None, max_length=2000)
+    title_zh: str | None = Field(default=None, max_length=1000)
 
 
 class RuleCreateRequest(BaseModel):

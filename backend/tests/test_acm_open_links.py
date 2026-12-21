@@ -1,5 +1,6 @@
 """ACM's 2026 OA transition is article evidence, not a search-link shortcut."""
 import json
+import gzip
 
 import pytest
 
@@ -49,7 +50,8 @@ def test_acm_policy_updates_api_filters_and_export_without_mutating_metadata(cli
     assert client.get('/api/stats/dashboard').json()['with_oa_link'] == 1
     assert client.get('/api/papers', params={'access': 'oa'}).json()['total'] == 1
     manifest = export_snapshot(session_factory, tmp_path / 'snapshot')
-    rows = json.loads((tmp_path / 'snapshot' / manifest['chunks'][0]['path']).read_text(encoding='utf8'))
+    content = (tmp_path / 'snapshot' / manifest['chunks'][0]['path']).read_bytes()
+    rows = json.loads(gzip.decompress(content) if manifest['chunks'][0]['path'].endswith('.gz') else content)
     assert rows[0]['oa_url'] == paper_links(sample_paper)['oa_url']
     db.refresh(sample_paper)
     assert sample_paper.oa_url is None

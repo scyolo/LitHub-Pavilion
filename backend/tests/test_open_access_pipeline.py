@@ -1,5 +1,6 @@
 """Cross-layer regression tests for evidence-based open full-text coverage."""
 import pytest
+import gzip
 
 from app.api.serializers import paper_links
 
@@ -20,7 +21,8 @@ def test_publisher_evidence_is_shared_by_cards_stats_filters_and_snapshot(client
     for scope in catalog['overview']['scopes']:
         counts = scope['dashboard']
         assert counts['with_oa_link'] == counts['total']
-    rows = json.loads((tmp_path / 'snapshot' / manifest['chunks'][0]['path']).read_text(encoding='utf-8'))
+    content = (tmp_path / 'snapshot' / manifest['chunks'][0]['path']).read_bytes()
+    rows = json.loads(gzip.decompress(content) if manifest['chunks'][0]['path'].endswith('.gz') else content)
     assert rows[0]['oa_url'] == expected
     db.refresh(sample_paper)
     assert sample_paper.oa_url is None  # Reading never mutates stored metadata.

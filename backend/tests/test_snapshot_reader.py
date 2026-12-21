@@ -18,7 +18,10 @@ def test_export_refreshes_bootstrap_and_binds_explorer_index_to_current_papers(s
         catalog = json.loads(bootstrap['catalog_text'])
         assert hashlib.sha256(bootstrap['reader_text'].encode()).hexdigest() == catalog['reader']['index']['sha256']
         descriptor = load_reader_descriptor(tmp_path, catalog)
-        papers = [paper for chunk in manifest['chunks'] for paper in json.loads((tmp_path / chunk['path']).read_bytes())]
+        papers = []
+        for chunk in manifest['chunks']:
+            raw = (tmp_path / chunk['path']).read_bytes()
+            papers.extend(json.loads(gzip.decompress(raw) if chunk['path'].endswith('.gz') else raw))
         for page in descriptor['publication_pages']:
             matching = [p for p in papers if ('level' not in page or p['level'] == page['level'])
                         and ('type' not in page or p['venue_type'] == page['type'])
@@ -57,7 +60,8 @@ def test_reader_preserves_titles_links_and_exact_details(session_factory, api_ca
     expected = []
     for source, detail in zip(manifest["chunks"], index["details"], strict=True):
         raw = gzip.decompress((tmp_path / detail["path"]).read_bytes())
-        assert raw == (tmp_path / source["path"]).read_bytes()
+        source_raw = (tmp_path / source["path"]).read_bytes()
+        assert raw == (gzip.decompress(source_raw) if source["path"].endswith('.gz') else source_raw)
         assert hashlib.sha256(raw).hexdigest() == detail["sha256"]
         rows = json.loads(raw)
         assert detail["min_id"] == min(row["id"] for row in rows)
@@ -99,15 +103,22 @@ def test_reader_rejects_corrupt_assets(session_factory, sample_paper, tmp_path, 
         build_reader_assets(tmp_path, manifest, version=catalog["reader"]["version"])
 
 
-def test_search_assets_index_abstracts_and_title_identity(session_factory, sample_paper, tmp_path):
+def test_search_assets_index_abstracts_and_title_identity(session_factory, sample_paper, db, tmp_path):
     from app.services.snapshot import export_snapshot
-    from app.services.search_tokens import normalized_title, stemmer
+    from app.services.search_tokens import localized_title_key, normalized_title, stemmer
 
+    sample_paper.title_zh = "面向KV缓存的显存优化"
+    db.commit()
     manifest = export_snapshot(session_factory, tmp_path)
     reader = build_reader_assets(tmp_path, manifest)
     titles = [row for parts in reader["search"]["titles"].values() for entry in parts
               for row in json.loads(gzip.decompress((tmp_path / entry["path"]).read_bytes()))]
     assert [normalized_title(sample_paper.title), sample_paper.id] in titles
+    assert [localized_title_key(sample_paper.title_zh), sample_paper.id] in titles
+    postings = [row for parts in reader["search"]["terms"].values() for entry in parts
+                for row in json.loads(gzip.decompress((tmp_path / entry["path"]).read_bytes()))]
+    assert any(row[0] == "缓存" and row[1] == sample_paper.id for row in postings)
+    assert any(row[0] == "显存" and row[1] == sample_paper.id for row in postings)
     assert [stemmer(word) for word in ["models", "decoding", "relational", "skies", "generously"]] == ["model", "decod", "relat", "ski", "gener"]
 
 

@@ -10,8 +10,23 @@ from pathlib import Path
 FIELDS = [
     "id", "title", "venue", "year", "publication_date", "created_at",
     "citation_count", "directions", "venue_confirmed", "doi", "official_url",
-    "oa_url", "first_author", "authors_count", "pdf_status", "pdf_source",
+    "oa_url", "first_author", "authors_count", "pdf_status", "pdf_source", "title_zh",
 ]
+LEGACY_FIELDS = FIELDS[:-1]
+FIELDS = [*FIELDS, "title_zh_machine"]
+
+
+def reader_fields(directory, manifest):
+    """Keep legacy snapshots reproducible while extending newly exported cards."""
+    from app.services.snapshot import _load_entry
+
+    if manifest["chunks"]:
+        first_rows, _ = _load_entry(directory, manifest["chunks"][0], "papers")
+        if first_rows and "title_zh" not in first_rows[0]:
+            return LEGACY_FIELDS
+        if first_rows and "title_zh_machine" not in first_rows[0]:
+            return FIELDS[:-1]
+    return FIELDS
 
 
 def load_reader_descriptor(directory, catalog):
@@ -127,7 +142,7 @@ def reader_entries(catalog, directory=None, *, descriptor=None, author_descripto
             entries.extend(parts)
     entries.extend(reader.get('ranking', {}).get('parts', []))
     for entry in entries:
-        if not re.fullmatch(r"(?:reader|browse|compressed|search|titles|vocabulary|ranking|author|authors|matchrank|cardhint|lookup)-[0-9a-f]{64}\.json\.gz", entry["path"]) or entry["sha256"] not in entry["path"]:
+        if not re.fullmatch(r"(?:reader|browse|compressed|papers|search|titles|vocabulary|ranking|author|authors|matchrank|cardhint|lookup)-[0-9a-f]{64}\.json\.gz", entry["path"]) or entry["sha256"] not in entry["path"]:
             raise ValueError("Unsafe reader asset path")
     return entries
 
@@ -165,8 +180,11 @@ def build_reader_assets(directory: Path, manifest: dict, *, write=True, version=
     directory = Path(directory)
     if version not in range(1, 11):
         raise ValueError("Unsupported reader version")
+    # Old published snapshots remain reproducible with their original card
+    # projection. New exports include title_zh in every row, even when null.
+    fields = reader_fields(directory, manifest)
     index = {"version": version,
-             "paper_count": manifest["paper_count"], "fields": FIELDS, "browse": [], "details": []}
+             "paper_count": manifest["paper_count"], "fields": fields, "browse": [], "details": []}
     # None reproduces historical v5/v6 bytes for full verification. New readers
     # carry an explicit packing size, without changing their search semantics.
     page_size = 256
@@ -231,8 +249,10 @@ def build_reader_assets(directory: Path, manifest: dict, *, write=True, version=
                         heapq.heappush(heap, rank)
                     elif rank > heap[0]:
                         heapq.heapreplace(heap, rank)
-        content = (directory / entry["path"]).read_bytes()
-        compressed = emit("compressed", content, len(rows))
+        if entry["path"].endswith(".gz") and "title_zh_machine" in fields:
+            compressed = entry
+        else:
+            compressed = emit("compressed", _json_bytes(rows), len(rows))
         index["details"].append({
             **compressed,
             "min_id": min(row["id"] for row in rows), "max_id": max(row["id"] for row in rows),
@@ -240,7 +260,7 @@ def build_reader_assets(directory: Path, manifest: dict, *, write=True, version=
             "years": sorted({row["year"] for row in rows}),
             "directions": sorted({code for row in rows for code in row["directions"]}),
         })
-        pending.extend([[row[field] for field in FIELDS] for row in rows])
+        pending.extend([[row.get(field) if field == "title_zh" else row[field] for field in fields] for row in rows])
         if version >= 5:
             while len(pending) >= page_size:
                 write_browse(pending[:page_size])

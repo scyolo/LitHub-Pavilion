@@ -33,7 +33,7 @@ def test_paged_reader_is_revision_bound_and_carries_ranking_metadata(
     expected = sorted(
         p["id"]
         for part in manifest["chunks"]
-        for p in json.loads((tmp_path / part["path"]).read_bytes())
+        for p in json.loads(gzip.decompress((tmp_path / part["path"]).read_bytes()) if part["path"].endswith('.gz') else (tmp_path / part["path"]).read_bytes())
     )
     assert sorted(ids) == expected
     entries = reader_entries({"reader": pointer}, tmp_path)
@@ -52,7 +52,8 @@ def test_small_card_pages_do_not_transfer_256_unrelated_papers(session_factory, 
     from app.services.snapshot import _json_bytes, _write_content
 
     original = export_snapshot(session_factory, tmp_path)
-    base = json.loads((tmp_path / original['chunks'][0]['path']).read_bytes())[0]
+    chunk_bytes = (tmp_path / original['chunks'][0]['path']).read_bytes()
+    base = json.loads(gzip.decompress(chunk_bytes) if original['chunks'][0]['path'].endswith('.gz') else chunk_bytes)[0]
     rows = [{**base, 'id': index + 1, 'title': f'Indexed paper {index}'} for index in range(260)]
     entry = {**_write_content(tmp_path, 'papers', _json_bytes(rows)), 'count': len(rows)}
     manifest = {**original, 'paper_count': len(rows), 'chunks': [entry]}

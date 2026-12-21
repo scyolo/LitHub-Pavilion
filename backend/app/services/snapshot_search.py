@@ -8,7 +8,7 @@ from pathlib import Path
 
 from collections import Counter
 import re
-from app.services.search_tokens import normalized_title, search_terms, stemmer
+from app.services.search_tokens import localized_title_key, normalized_title, search_terms, stemmer
 
 
 def compact_vocabulary_parts(vocabulary, emit, json_bytes, max_bytes):
@@ -92,8 +92,10 @@ def build_search_assets(directory, manifest, emit, *, version=1, ranking=None):
                     title = normalized_title(paper["title"])
                     if version >= 2:
                         vocabulary.update({stemmer(term) for term in re.findall(r'[a-z0-9]+', title)})
-                    database.execute("INSERT INTO titles VALUES (?, ?, ?)",
-                        (hashlib.sha256(title.encode()).hexdigest()[:2], title, paper["id"]))
+                    localized_title = localized_title_key(paper.get("title_zh")) if paper.get("title_zh") else None
+                    for title_key in dict.fromkeys(value for value in (title, localized_title) if value):
+                        database.execute("INSERT INTO titles VALUES (?, ?, ?)",
+                            (hashlib.sha256(title_key.encode()).hexdigest()[:2], title_key, paper["id"]))
                 database.commit()
             database.execute("CREATE INDEX postings_order ON postings(bucket, token, id)")
             database.execute("CREATE INDEX titles_order ON titles(bucket, title, id)")

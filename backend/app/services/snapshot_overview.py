@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 from app.publication import publication_sort_key
 
 CARD_KEYS = {
-    "id", "title", "venue", "venue_name", "venue_type", "level", "year", "abstract_preview",
+    "id", "title", "title_zh", "venue", "venue_name", "venue_type", "level", "year", "abstract_preview",
     "authors_preview", "publication_date", "created_at", "venue_confirmed", "directions",
     "first_author", "authors_count", "citation_count", "pdf_status", "pdf_source", "doi",
     "official_url", "oa_url",
@@ -16,8 +16,8 @@ VENUE_TOPIC_LIMIT = 3
 
 
 class OverviewBuilder:
-    def __init__(self, catalog, generated_at, version=3):
-        if version not in (1, 2, 3):
+    def __init__(self, catalog, generated_at, version=4):
+        if version not in (1, 2, 3, 4):
             raise ValueError("Unsupported overview version")
         self.version = version
         self.venue_topics = defaultdict(Counter)
@@ -59,7 +59,10 @@ class OverviewBuilder:
                 scope["venues"][row["venue"]] += 1
                 scope["years"][row["venue"]][row["year"]] += 1
                 scope["annual"][row["year"]][row["level"]] += 1
-                scope["latest"].append({key: row[key] for key in CARD_KEYS})
+                card_keys = CARD_KEYS if self.version >= 4 else CARD_KEYS - {"title_zh"}
+                if self.version >= 4 and "title_zh_machine" in row:
+                    card_keys = card_keys | {"title_zh_machine"}
+                scope["latest"].append({key: row[key] for key in card_keys})
                 scope["latest"].sort(key=lambda paper: (publication_sort_key(paper), paper["id"]), reverse=True)
                 del scope["latest"][5:]
 

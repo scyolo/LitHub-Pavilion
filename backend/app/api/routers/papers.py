@@ -167,6 +167,8 @@ def get_paper(paper_id: int, db: Session = Depends(get_db)):
     return {
         "id": paper.id,
         "title": paper.title,
+        "title_zh": paper.title_zh,
+        "title_zh_machine": bool(paper.title_zh_machine),
         "title_norm": paper.title_norm,
         "abstract": abstract_text(paper.abstract),
         "authors": [{"name": a.name, "order": pa.author_order} for pa, a in authors],
@@ -215,6 +217,9 @@ def patch_paper(paper_id: int, body: PaperPatchRequest, db: Session = Depends(ge
                 db.add(PaperDirection(paper_id=paper_id, direction_id=direction.id, score=0.0, source="manual"))
     if "note" in body.model_fields_set:
         paper.note = body.note
+    if "title_zh" in body.model_fields_set:
+        paper.title_zh = (body.title_zh.strip() or None) if body.title_zh else None
+        paper.title_zh_machine = 0
     db.commit()
     directions = (
         db.query(Direction.code)

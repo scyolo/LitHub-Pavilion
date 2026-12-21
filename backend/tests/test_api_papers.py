@@ -49,6 +49,28 @@ def test_detail_contains_all_fields(client, sample_paper):
     assert body["venue"]["abbr"] == "NeurIPS"
 
 
+def test_chinese_title_is_returned_in_cards_and_can_be_curated(client, db, sample_paper):
+    sample_paper.title_zh = "保留 Speculative Decoding 术语的大语言模型推理"
+    db.commit()
+
+    db_response = client.get(f"/api/papers/{sample_paper.id}")
+    assert db_response.json()["title_zh"] == "保留 Speculative Decoding 术语的大语言模型推理"
+    localized_search = client.get(
+        "/api/search", params={"q": "保留 Speculative Decoding 术语的大语言模型推理"}
+    )
+    assert localized_search.status_code == 200
+    assert sample_paper.id in [row["id"] for row in localized_search.json()["items"]]
+    cards = client.get("/api/papers", params={"size": 100}).json()["items"]
+    assert next(row for row in cards if row["id"] == sample_paper.id)["title_zh"] == db_response.json()["title_zh"]
+
+    updated = client.patch(f"/api/papers/{sample_paper.id}", json={"title_zh": "继续保留 KV Cache 专业术语"})
+    assert updated.status_code == 200
+    assert client.get(f"/api/papers/{sample_paper.id}").json()["title_zh"] == "继续保留 KV Cache 专业术语"
+    cleared = client.patch(f"/api/papers/{sample_paper.id}", json={"title_zh": "  "})
+    assert cleared.status_code == 200
+    assert client.get(f"/api/papers/{sample_paper.id}").json()["title_zh"] is None
+
+
 def test_create_paper_returns_201_with_location(client, sample_venue, db):
     resp = client.post(
         "/api/papers",
@@ -210,11 +232,19 @@ def test_filter_validation_is_consistently_400(client, params):
         assert response.json()["error"]["code"] == "INVALID_PARAM"
 
 
-@pytest.mark.parametrize("q", ["", " ", "中文查询", "radar 中文", "x" * 301, " ".join(["radar"] * 25), "!!!"])
+@pytest.mark.parametrize("q", ["", " ", "x" * 301, " ".join(["radar"] * 25), "!!!"])
 def test_search_rejects_empty_unsupported_and_excessive_queries(client, q):
     response = client.get("/api/search", params={"q": q})
     assert response.status_code == 400
     assert "error" in response.json()
+
+
+@pytest.mark.parametrize("q", ["中文查询", "radar 中文"])
+def test_search_keeps_unknown_chinese_terms_visible_in_research_response(client, q):
+    response = client.get("/api/search", params={"q": q})
+    assert response.status_code == 200, response.text
+    assert response.json()["match_mode"] == "research"
+    assert response.json()["query_unresolved"] == (["中文查询"] if q == "中文查询" else ["中文"])
 
 
 @pytest.mark.parametrize("q", ["x" * 300, " ".join(["radar"] * 24), 'radar" OR "model'])

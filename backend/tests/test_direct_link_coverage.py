@@ -1,5 +1,6 @@
 """Distinguish direct reading entry points from confirmed free full text."""
 import json
+import gzip
 import pytest
 from app.api.serializers import paper_links
 from app.services.snapshot import export_snapshot, validate_snapshot
@@ -14,7 +15,7 @@ def test_direct_coverage_is_not_the_oa_percentage(client, db, sample_paper, sess
     directory = tmp_path / 'snapshot'
     manifest = export_snapshot(session_factory, directory)
     catalog = json.loads((directory / manifest['catalog']['path']).read_text(encoding='utf8'))
-    assert catalog['overview']['version'] == 3
+    assert catalog['overview']['version'] == 4
     for scope in catalog['overview']['scopes']:
         assert scope['dashboard']['with_direct_link'] == scope['dashboard']['total']
     validate_snapshot(directory)
@@ -38,7 +39,10 @@ def test_old_overviews_and_256_row_readers_still_verify(session_factory, sample_
 
     manifest = export_snapshot(session_factory, tmp_path)
     catalog = json.loads((tmp_path / manifest['catalog']['path']).read_bytes())
-    rows = [row for part in manifest['chunks'] for row in json.loads((tmp_path / part['path']).read_bytes())]
+    rows = []
+    for part in manifest['chunks']:
+        raw = (tmp_path / part['path']).read_bytes()
+        rows.extend(json.loads(gzip.decompress(raw) if part['path'].endswith('.gz') else raw))
     overview = OverviewBuilder(catalog, manifest['generated_at'], version=version)
     overview.add(rows)
     catalog['overview'] = overview.result()

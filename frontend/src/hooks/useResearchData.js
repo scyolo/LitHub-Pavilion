@@ -15,7 +15,7 @@ export function useDashboard(filters = {}, { facetsOnly = false } = {}) {
   return useQuery({
     queryKey: [liveFacets ? "dashboard-facets" : "dashboard", filters],
     queryFn: ({ signal }) => liveFacets ? api.facets(filters, signal) : api.dashboard(filters, signal),
-    refetchInterval: api.isSnapshot ? false : 30000,
+    refetchInterval: false,
     refetchIntervalInBackground: false,
   });
 }

@@ -87,18 +87,19 @@ def build_card_hints(database, directory, manifest, emit, average_length):
     all groups for a requested token. No published data or query results change.
     """
     from app.services.snapshot import MAX_FILE_BYTES, _json_bytes, _load_entry
-    from app.services.snapshot_reader import FIELDS
+    from app.services.snapshot_reader import reader_fields
 
     if not isinstance(average_length, (int, float)) or not math.isfinite(average_length) or average_length <= 0:
         raise ValueError("Invalid card hint average length")
     cards, titles, words, variants = {}, {}, {}, defaultdict(set)
+    fields = reader_fields(directory, manifest)
     phrase_ids = defaultdict(set)
     for entry in manifest["chunks"]:
         papers, _ = _load_entry(directory, entry, "papers")
         for paper in papers:
             pid = paper["id"]
             title = normalized_title(paper["title"])
-            cards[pid] = [paper[field] for field in FIELDS]
+            cards[pid] = [paper.get(field) if field == "title_zh" else paper[field] for field in fields]
             titles[pid] = title
             words[pid] = set(title.split())
             for word in words[pid]:

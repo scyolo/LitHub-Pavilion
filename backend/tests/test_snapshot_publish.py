@@ -22,6 +22,7 @@ class FakeGitHub:
         self.root_tree = "b" * 40
         self.marker = marker
         self.fail = fail
+        self.commit_parents = []
         if existing:
             content = b"lithub-public-snapshot-v1\n" if marker else b"other project"
             sha = blob_sha(content)
@@ -60,6 +61,7 @@ class FakeGitHub:
             return httpx.Response(201, json={"sha": sha})
         if request.method == "POST" and path == "git/commits":
             self.root_tree = data["tree"]
+            self.commit_parents.append(data["parents"])
             return httpx.Response(201, json={"sha": hashlib.sha1(request.content).hexdigest()})
         if request.method in ("POST", "PATCH") and path in ("git/refs", "git/refs/heads/site-data"):
             self.commit = data["sha"]
@@ -128,6 +130,43 @@ async def test_update_preserves_previous_files_and_uses_nonforced_ref_update(ses
     for manifest in (first, second):
         catalog = json.loads((tmp_path / manifest['catalog']['path']).read_text())
         assert {entry['path'] for entry in reader_entries(catalog, tmp_path)} <= paths
+    update = next(request for request in reversed(github.requests) if request.method == "PATCH")
+    assert json.loads(update.content)["force"] is False
+
+
+@pytest.mark.asyncio
+async def test_single_version_drops_old_files_from_current_tree_but_keeps_parent_commit(
+    session_factory, sample_paper, db, tmp_path
+):
+    from app.services.snapshot_publish import publish_snapshot
+    from app.services.snapshot_reader import reader_entries
+
+    first = export_snapshot(session_factory, tmp_path)
+    github = FakeGitHub()
+    async with httpx.AsyncClient(transport=httpx.MockTransport(github)) as client:
+        initial = await publish_snapshot(tmp_path, repository="owner/repo", token="token", client=client)
+        sample_paper.title = "Updated single-version snapshot"
+        db.commit()
+        second = export_snapshot(session_factory, tmp_path)
+        result = await publish_snapshot(
+            tmp_path, repository="owner/repo", token="token", client=client, keep_previous=False,
+        )
+
+    root = github.trees[github.root_tree]
+    snapshot_tree = github.trees[next(row["sha"] for row in root if row["path"] == "snapshot")]
+    paths = {row["path"] for row in snapshot_tree}
+    old_catalog = json.loads((tmp_path / first["catalog"]["path"]).read_text())
+    new_catalog = json.loads((tmp_path / second["catalog"]["path"]).read_text())
+    old_paths = {"manifest.json", first["catalog"]["path"], *(entry["path"] for entry in first["chunks"])}
+    old_paths.update(entry["path"] for entry in reader_entries(old_catalog, tmp_path))
+    current_paths = {"manifest.json", second["catalog"]["path"], *(entry["path"] for entry in second["chunks"])}
+    current_paths.update(entry["path"] for entry in reader_entries(new_catalog, tmp_path))
+    assert paths == current_paths
+    assert "previous-manifest.json" not in paths
+    assert not (old_paths - current_paths) & paths
+    assert result["state"] == "dispatched"
+    assert result["revision"] == second["revision"]
+    assert github.commit_parents[-1] == [initial["commit"]]
     update = next(request for request in reversed(github.requests) if request.method == "PATCH")
     assert json.loads(update.content)["force"] is False
 

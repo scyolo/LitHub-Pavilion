@@ -2,6 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
+.machine-title { display: inline-block; margin-inline-start: .6em; color: var(--muted); font-size: .8em; font-weight: 400; }
 :root {
   color-scheme: dark;
   --bg: #0b101e;
@@ -204,6 +205,7 @@ input::-webkit-search-cancel-button { display: none; }
 .annual-chart { position: relative; }
 .search-match select { min-height: 42px; max-width: 124px; }
 .search-explanation { color: var(--muted); font-size: 12px; line-height: 1.65; margin: 0 0 14px; overflow-wrap: anywhere; }
+.search-explanation summary { width: fit-content; cursor: pointer; color: var(--accent); padding-block: 3px; }
 .annual-chart svg { width: 100%; height: var(--chart-plot-height, 202px); overflow: visible; display: block; }
 .annual-controls { display: grid; position: absolute; inset: 0 4.5% 0 7.75%; }
 .chart-year-button { margin: 2px 6px; border-radius: 6px; }
@@ -286,6 +288,7 @@ input::-webkit-search-cancel-button { display: none; }
 .unverified { font-size: 8px; color: var(--subtle); border: 1px solid var(--border); border-radius: 3px; padding: 0 5px; margin-left: auto; }
 .paper-title { font-size: 15px; line-height: 1.65; font-weight: 560; display: block; color: var(--heading); letter-spacing: -.05px; overflow-wrap: anywhere; }
 .paper-title:hover { color: var(--accent); }
+.paper-title-zh { color: var(--muted); font-size: 12px; line-height: 1.7; margin-top: 3px; overflow-wrap: anywhere; }
 .paper-authors { font-size: 10px; color: var(--muted); margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .paper-abstract { color: var(--muted); font-size: 11px; line-height: 1.8; margin-top: 10px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .paper-abstract.expanded { display: block; }
@@ -384,6 +387,7 @@ fieldset.filter-group { padding-top: 10px; margin-top: 15px; }
 .back-link:hover { color: var(--accent); }
 .detail-heading { max-width: 1120px; padding-bottom: 26px; margin-bottom: 24px; border-bottom: 1px solid var(--border); }
 .detail-heading h1 { font-size: 28px; font-weight: 620; line-height: 1.5; letter-spacing: -.4px; margin-top: 13px; }
+.detail-title-zh { font-size: 17px; line-height: 1.8; color: var(--muted); margin-top: 6px; overflow-wrap: anywhere; }
 .detail-authors { margin-top: 15px; color: var(--muted); font-size: 12px; line-height: 1.9; }
 .detail-topics { margin-top: 15px; display: flex; flex-wrap: wrap; gap: 7px; }
 .detail-topics .topic-tag { padding: 2px 8px; font-size: 10px; }

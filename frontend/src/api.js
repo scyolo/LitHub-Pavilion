@@ -4,6 +4,7 @@ const mode = import.meta.env.VITE_DATA_MODE || (import.meta.env.PROD ? "snapshot
 let dataState = { source: mode === "snapshot" ? "snapshot" : "api", generation: 0 };
 const listeners = new Set();
 let checking;
+let connectionVerified = mode !== "auto";
 
 function useSource(source) {
   if (source === dataState.source) return;
@@ -64,7 +65,13 @@ const staticApi = {
 };
 
 async function read(method, args) {
+  if (args.some(value => value?.aborted)) throw new DOMException("Request aborted", "AbortError");
   if (dataState.source === "snapshot") return staticApi[method](...args);
+  if (mode === "auto" && !connectionVerified) {
+    await api.checkConnection();
+    if (args.some(value => value?.aborted)) throw new DOMException("Request aborted", "AbortError");
+    if (dataState.source === "snapshot") return staticApi[method](...args);
+  }
   try {
     return await liveApi[method](...args);
   } catch (error) {
@@ -90,9 +97,11 @@ export const api = {
       try {
         const health = await request("/api/health", { timeout: 2500, cache: "no-store" });
         if (health?.status !== "ok" || health?.db !== "ok") throw new Error("Backend is not ready");
+        connectionVerified = true;
         useSource("api");
         return true;
       } catch {
+        connectionVerified = false;
         useSource("snapshot");
         return false;
       }

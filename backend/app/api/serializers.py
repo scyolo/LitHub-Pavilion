@@ -271,6 +271,8 @@ def paper_card(
     return {
         "id": paper.id,
         "title": paper.title,
+        "title_zh": paper.title_zh,
+        "title_zh_machine": bool(paper.title_zh_machine),
         "venue": paper.venue.abbr,
         "venue_name": paper.venue.name,
         "venue_type": paper.venue.type,

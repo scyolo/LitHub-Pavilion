@@ -13,7 +13,9 @@ const serialize = (value) => JSON.stringify(canonical(value));
 async function validateManifest(manifest) {
   if (!manifest || Object.keys(manifest).sort().join() !== ["schema_version", "revision", "generated_at", "paper_count", "catalog", "chunks"].sort().join() || manifest.schema_version !== 1 || !/^[0-9a-f]{64}$/.test(manifest.revision) || !Number.isFinite(Date.parse(manifest.generated_at)) || !Number.isSafeInteger(manifest.paper_count) || manifest.paper_count < 0 || !Array.isArray(manifest.chunks) || manifest.chunks.length > 4096) throw invalid();
   for (const [entry, prefix] of [[manifest.catalog, "catalog"], ...manifest.chunks.map((chunk) => [chunk, "papers"])]) {
-    if (!entry || !/^[0-9a-f]{64}$/.test(entry.sha256) || entry.path !== `${prefix}-${entry.sha256}.json` || Object.keys(entry).length !== (prefix === "papers" ? 3 : 2)) throw invalid();
+    const expectedPath = prefix === "papers" && entry?.path?.endsWith(".json.gz")
+      ? `papers-${entry.sha256}.json.gz` : `${prefix}-${entry?.sha256}.json`;
+    if (!entry || !/^[0-9a-f]{64}$/.test(entry.sha256) || entry.path !== expectedPath || Object.keys(entry).length !== (prefix === "papers" ? 3 : 2)) throw invalid();
     if (prefix === "papers" && (!Number.isSafeInteger(entry.count) || entry.count < 1)) throw invalid();
   }
   if (manifest.chunks.reduce((sum, chunk) => sum + chunk.count, 0) !== manifest.paper_count) throw invalid();
@@ -145,7 +147,11 @@ export function createSnapshotStore({ baseUrl, fetcher = globalThis.fetch.bind(g
       for (const scope of catalog.overview.scopes) {
         const { generated_at, last_crawl, ...dashboard } = engine.dashboard({ level: scope.level, type: scope.type });
         const { generated_at: time, last_crawl: crawl, ...expected } = candidate.overview.dashboard({ level: scope.level, type: scope.type });
-        if (serialize(dashboard) !== serialize(expected) || serialize(engine.latest({ level: scope.level, type: scope.type }).items) !== serialize(scope.latest)) throw invalid();
+        const latest = engine.latest({ level: scope.level, type: scope.type }).items;
+        // Overview versions 1–3 were published before title_zh existed. Keep
+        // those catalogs verifiable while v4+ compares localized titles too.
+        const comparable = catalog.overview.version >= 4 ? latest : latest.map(({ title_zh, ...card }) => card);
+        if (serialize(dashboard) !== serialize(expected) || serialize(comparable) !== serialize(scope.latest)) throw invalid();
       }
     }
     return { ...candidate, engine };
@@ -166,7 +172,7 @@ export function createSnapshotStore({ baseUrl, fetcher = globalThis.fetch.bind(g
     return run(async () => {
       update({ status: active ? "updating" : "loading", error: null, loaded: 0, total: 1 });
       let manifest, cachedCatalog,readerText;
-      if (preferBootstrap) {
+      if (preferBootstrap && !active) {
         try {
           const {data} = await download('bootstrap.json.gz', null, 'no-cache', MAX_FILE_BYTES, undefined, waitingProgress);
           if (!data || !['catalog_text,manifest','catalog_text,manifest,reader_text'].includes(Object.keys(data).sort().join()) || typeof data.catalog_text !== 'string') throw invalid();

@@ -5,11 +5,15 @@ import { pathToFileURL } from 'node:url';
 import { createSnapshotStore } from '../src/data/snapshot-store.js';
 import { authorTokens, matchingAuthors, compareAuthorNames, normalizeAuthorName } from '../src/data/author-search.js';
 import { publicationSortKey } from '../src/lib/presentation.js';
+import { gunzipSync } from 'node:zlib';
 
 const directory=process.env.SNAPSHOT_DIR?pathToFileURL(resolve(process.env.SNAPSHOT_DIR)+'/'):new URL('../static/snapshot/',import.meta.url);
 const manifest=JSON.parse(await readFile(new URL('manifest.json',directory)));
 const papers=[];
-for(const entry of manifest.chunks) papers.push(...JSON.parse(await readFile(new URL(entry.path,directory))));
+for(const entry of manifest.chunks) {
+  const bytes=await readFile(new URL(entry.path,directory));
+  papers.push(...JSON.parse(entry.path.endsWith('.gz')?gunzipSync(bytes):bytes));
+}
 const catalog=JSON.parse(await readFile(new URL(manifest.catalog.path,directory)));
 assert.ok([8,10].includes(catalog.reader.version),'Regenerate the snapshot author index before checking author recall');
 const cases=[['full-name',{q:'Yoshua Bengio'}],['reversed-name',{q:'BENGIO YOSHUA'}],

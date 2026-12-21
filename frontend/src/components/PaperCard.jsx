@@ -20,6 +20,7 @@ export default function PaperCard({ paper, compactMode = false }) {
           {!paper.venue_confirmed && <span className="unverified" title="现有元数据未完成发表归属核验，不代表正式录用">归属待核验</span>}
         </div>
         <Link className="paper-title" to={`/papers/${paper.id}`} state={{ from: location.pathname + location.search }}>{paper.title}</Link>
+        {paper.title_zh && <p className="paper-title-zh" lang="zh-CN">{paper.title_zh}{paper.title_zh_machine && <small className="machine-title">机译</small>}</p>}
         <div className="paper-authors">{authors || "作者信息暂缺"}{paper.authors_count > 3 ? ` 等 ${paper.authors_count} 位作者` : ""}</div>
         {paper.matched_authors?.length > 0 && <div className="paper-authors">匹配作者：{paper.matched_authors.join(' · ')}</div>}
         {!compactMode && paper.abstract_preview && <p className={`paper-abstract ${expanded ? "expanded" : ""}`}>{paper.abstract_preview}</p>}

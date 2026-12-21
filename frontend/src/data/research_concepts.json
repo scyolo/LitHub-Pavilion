@@ -1,0 +1,1107 @@
+{
+  "version": 1,
+  "max_groups": 12,
+  "max_alternatives": 48,
+  "stop_phrases": [
+    "方向上的",
+    "方向中的",
+    "优化方向",
+    "研究方向",
+    "相关领域",
+    "相关工作",
+    "相关论文",
+    "论文查询",
+    "搜索论文",
+    "文献检索",
+    "有哪些论文",
+    "有什么论文",
+    "方向",
+    "领域",
+    "方面",
+    "方法",
+    "技术",
+    "研究",
+    "论文",
+    "文献",
+    "查询",
+    "搜索",
+    "相关",
+    "上的",
+    "中的",
+    "以及",
+    "如何",
+    "哪些",
+    "等",
+    "在",
+    "的",
+    "对",
+    "与",
+    "和",
+    "及",
+    "中",
+    "上",
+    "有哪些",
+    "有什么",
+    "the",
+    "of",
+    "for",
+    "in",
+    "on",
+    "with",
+    "and",
+    "about",
+    "research",
+    "papers",
+    "paper",
+    "direction",
+    "directions",
+    "field",
+    "fields",
+    "area",
+    "areas",
+    "topic",
+    "topics",
+    "approach",
+    "approaches"
+  ],
+  "concepts": [
+    {
+      "id": "large_language_models",
+      "label": "大语言模型（LLM）",
+      "aliases": [
+        "大语言模型",
+        "大型语言模型",
+        "大模型",
+        "LLM",
+        "LLMs",
+        "large language models",
+        "large language model",
+        "language model",
+        "language models"
+      ],
+      "groups": [
+        [
+          "llm",
+          "language",
+          "大模"
+        ],
+        [
+          "llm",
+          "model",
+          "模型"
+        ]
+      ]
+    },
+    {
+      "id": "inference",
+      "label": "模型推理与生成",
+      "aliases": [
+        "推理效率",
+        "推理加速",
+        "推理服务",
+        "模型推理",
+        "推理",
+        "推断",
+        "文本生成",
+        "inference efficiency",
+        "inference acceleration",
+        "model inference",
+        "inference",
+        "generation"
+      ],
+      "groups": [
+        [
+          "inference",
+          "serving",
+          "generation",
+          "推理",
+          "推断",
+          "生成"
+        ]
+      ]
+    },
+    {
+      "id": "kv_cache",
+      "label": "KV Cache",
+      "aliases": [
+        "KV Cache",
+        "KV-Cache",
+        "KVCache",
+        "KV缓存",
+        "KV 缓存",
+        "键值缓存",
+        "键值对缓存",
+        "key-value cache",
+        "key value cache",
+        "key-value caching",
+        "key value caching"
+      ],
+      "groups": [
+        [
+          "kv",
+          "key"
+        ],
+        [
+          "cache",
+          "caching",
+          "缓存"
+        ]
+      ]
+    },
+    {
+      "id": "kv_cache_offload",
+      "label": "KV Cache 卸载",
+      "aliases": [
+        "KV缓存卸载",
+        "KV 缓存卸载",
+        "KV 缓存 卸载",
+        "KV缓存 卸载",
+        "KV Cache卸载",
+        "KV Cache 卸载",
+        "KV卸载",
+        "KV 卸载",
+        "KV Cache offloading",
+        "KV Cache offload",
+        "键值缓存卸载",
+        "缓存卸载",
+        "offloading KV cache"
+      ],
+      "groups": [
+        [
+          "kv",
+          "key"
+        ],
+        [
+          "cache",
+          "caching",
+          "缓存"
+        ],
+        [
+          "offload",
+          "offloading",
+          "swap",
+          "swapping",
+          "卸载"
+        ]
+      ]
+    },
+    {
+      "id": "memory_optimization",
+      "label": "内存与显存优化",
+      "aliases": [
+        "内存占用优化",
+        "内存优化",
+        "显存优化",
+        "内存效率",
+        "显存管理",
+        "内存管理",
+        "memory-efficient",
+        "memory efficient",
+        "memory optimization",
+        "memory efficiency",
+        "GPU memory optimization",
+        "memory footprint"
+      ],
+      "groups": [
+        [
+          "memory",
+          "compression",
+          "quantization",
+          "eviction",
+          "footprint",
+          "内存",
+          "显存"
+        ]
+      ]
+    },
+    {
+      "id": "offloading",
+      "label": "模型与缓存卸载",
+      "aliases": [
+        "卸载",
+        "内存卸载",
+        "显存卸载",
+        "offloading",
+        "offload",
+        "swap",
+        "swapping",
+        "CPU offload"
+      ],
+      "groups": [
+        [
+          "offload",
+          "offloading",
+          "swap",
+          "swapping",
+          "卸载"
+        ]
+      ]
+    },
+    {
+      "id": "cache_eviction",
+      "label": "缓存驱逐与淘汰",
+      "aliases": [
+        "缓存驱逐",
+        "缓存淘汰",
+        "驱逐策略",
+        "驱逐",
+        "淘汰",
+        "token eviction",
+        "kv eviction",
+        "eviction"
+      ],
+      "groups": [
+        [
+          "eviction",
+          "evict",
+          "pruning",
+          "驱逐",
+          "淘汰"
+        ]
+      ]
+    },
+    {
+      "id": "disaggregated_serving",
+      "label": "解耦与阶段分离推理",
+      "aliases": [
+        "PD分离",
+        "Prefill-Decode分离",
+        "Prefill Decode分离",
+        "阶段拆分",
+        "解耦架构",
+        "解耦",
+        "分离式",
+        "disaggregated serving",
+        "disaggregated inference",
+        "disaggregated",
+        "prefill-decode"
+      ],
+      "groups": [
+        [
+          "disaggregated",
+          "prefill",
+          "解耦"
+        ]
+      ]
+    },
+    {
+      "id": "prefill_decode",
+      "label": "Prefill / Decode 阶段",
+      "aliases": [
+        "预填充",
+        "Prefill",
+        "解码阶段",
+        "Decode",
+        "首字延迟",
+        "TTFT",
+        "TPOT"
+      ],
+      "groups": [
+        [
+          "prefill",
+          "decode",
+          "ttft",
+          "tpot",
+          "解码"
+        ]
+      ]
+    },
+    {
+      "id": "edge_cloud",
+      "label": "端云与云边协同架构",
+      "aliases": [
+        "端边云",
+        "端云",
+        "云边",
+        "边云",
+        "edge-cloud",
+        "device-cloud",
+        "cloud-edge"
+      ],
+      "groups": [
+        [
+          "edge",
+          "device",
+          "边缘",
+          "端侧",
+          "端云"
+        ],
+        [
+          "cloud",
+          "云"
+        ]
+      ]
+    },
+    {
+      "id": "edge_devices",
+      "label": "边缘与端侧设备",
+      "aliases": [
+        "边缘设备",
+        "边缘端",
+        "边缘计算",
+        "端侧设备",
+        "端侧",
+        "移动设备",
+        "edge devices",
+        "edge device",
+        "edge computing",
+        "on-device",
+        "mobile device",
+        "edge"
+      ],
+      "groups": [
+        [
+          "edge",
+          "mobile",
+          "device",
+          "边缘",
+          "端侧"
+        ]
+      ]
+    },
+    {
+      "id": "distributed_systems",
+      "label": "分布式系统",
+      "aliases": [
+        "分布式系统",
+        "分布式",
+        "多机",
+        "多节点",
+        "distributed system",
+        "distributed systems",
+        "distributed",
+        "multi-node",
+        "multi-device"
+      ],
+      "groups": [
+        [
+          "distributed",
+          "decentralized",
+          "collective",
+          "分布",
+          "多机"
+        ]
+      ]
+    },
+    {
+      "id": "collaboration",
+      "label": "协同与协作",
+      "aliases": [
+        "协同管理",
+        "协同",
+        "协作",
+        "合作",
+        "collaborative",
+        "collaboration",
+        "cooperative",
+        "cooperation",
+        "collective"
+      ],
+      "groups": [
+        [
+          "collaborative",
+          "collaboration",
+          "cooperative",
+          "cooperation",
+          "collective",
+          "协作",
+          "协同"
+        ]
+      ]
+    },
+    {
+      "id": "management_scheduling",
+      "label": "资源管理与调度",
+      "aliases": [
+        "资源调度",
+        "资源管理",
+        "任务调度",
+        "协同管理",
+        "管理",
+        "调度",
+        "编排",
+        "分配",
+        "resource management",
+        "resource scheduling",
+        "task scheduling",
+        "management",
+        "scheduling",
+        "orchestration",
+        "allocation"
+      ],
+      "groups": [
+        [
+          "management",
+          "scheduling",
+          "orchestration",
+          "allocation",
+          "管理",
+          "调度"
+        ]
+      ]
+    },
+    {
+      "id": "heterogeneous_computing",
+      "label": "异构计算与设备",
+      "aliases": [
+        "异构计算",
+        "异构集群",
+        "异构设备",
+        "异构感知",
+        "异构硬件",
+        "异构",
+        "heterogeneous computing",
+        "heterogeneous"
+      ],
+      "groups": [
+        [
+          "heterogeneous",
+          "heterogeneity",
+          "异构"
+        ]
+      ]
+    },
+    {
+      "id": "batching",
+      "label": "批处理调度",
+      "aliases": [
+        "连续批处理",
+        "动态批处理",
+        "批处理",
+        "continuous batching",
+        "batching"
+      ],
+      "groups": [
+        [
+          "batching",
+          "batch",
+          "批"
+        ]
+      ]
+    },
+    {
+      "id": "latency_throughput",
+      "label": "延迟与吞吐优化",
+      "aliases": [
+        "低延迟",
+        "延迟优化",
+        "高吞吐",
+        "吞吐量优化",
+        "吞吐量",
+        "吞吐",
+        "延迟",
+        "low latency",
+        "high throughput",
+        "latency",
+        "throughput",
+        "goodput"
+      ],
+      "groups": [
+        [
+          "latency",
+          "throughput",
+          "goodput",
+          "延迟",
+          "吞吐"
+        ]
+      ]
+    },
+    {
+      "id": "energy_efficiency",
+      "label": "能效与低功耗优化",
+      "aliases": [
+        "能效优化",
+        "能耗优化",
+        "低功耗",
+        "能效",
+        "能耗",
+        "功耗",
+        "节能",
+        "energy efficiency",
+        "energy-efficient",
+        "power efficiency"
+      ],
+      "groups": [
+        [
+          "energy",
+          "power",
+          "battery",
+          "能效",
+          "能耗"
+        ]
+      ]
+    },
+    {
+      "id": "retrieval_augmented_generation",
+      "label": "检索增强生成（RAG）",
+      "aliases": [
+        "检索增强生成",
+        "检索增强",
+        "知识增强生成",
+        "RAG",
+        "retrieval augmented generation",
+        "retrieval-augmented generation"
+      ],
+      "groups": [
+        [
+          "rag",
+          "retrieval",
+          "检索"
+        ],
+        [
+          "rag",
+          "generation",
+          "生成"
+        ]
+      ]
+    },
+    {
+      "id": "federated_learning",
+      "label": "联邦学习",
+      "aliases": [
+        "联邦学习",
+        "联邦训练",
+        "联邦机器学习",
+        "federated learning",
+        "federated training",
+        "federated"
+      ],
+      "groups": [
+        [
+          "federated",
+          "联邦"
+        ]
+      ]
+    },
+    {
+      "id": "speculative_decoding",
+      "label": "投机解码",
+      "aliases": [
+        "投机解码",
+        "推测解码",
+        "draft model decoding",
+        "speculative decoding"
+      ],
+      "groups": [
+        [
+          "speculative",
+          "draft",
+          "投机",
+          "推测"
+        ],
+        [
+          "decoding",
+          "generation",
+          "解码"
+        ]
+      ]
+    },
+    {
+      "id": "quantization",
+      "label": "模型量化",
+      "aliases": [
+        "模型量化",
+        "量化",
+        "低比特量化",
+        "权重量化",
+        "激活量化",
+        "quantization",
+        "quantisation",
+        "low-bit quantization",
+        "weight quantization",
+        "activation quantization"
+      ],
+      "groups": [
+        [
+          "quantization",
+          "quantisation",
+          "quantized",
+          "int4",
+          "int8",
+          "量化"
+        ]
+      ]
+    },
+    {
+      "id": "compression",
+      "label": "模型压缩",
+      "aliases": [
+        "模型压缩",
+        "压缩",
+        "神经网络压缩",
+        "model compression",
+        "neural network compression",
+        "compression"
+      ],
+      "groups": [
+        [
+          "compression",
+          "compact",
+          "压缩"
+        ]
+      ]
+    },
+    {
+      "id": "pruning_sparsity",
+      "label": "剪枝与稀疏化",
+      "aliases": [
+        "结构化剪枝",
+        "模型剪枝",
+        "剪枝",
+        "稀疏化",
+        "稀疏模型",
+        "稀疏",
+        "pruning",
+        "sparsity",
+        "sparse model",
+        "structured pruning"
+      ],
+      "groups": [
+        [
+          "pruning",
+          "sparsity",
+          "sparse",
+          "剪枝",
+          "稀疏"
+        ]
+      ]
+    },
+    {
+      "id": "distillation",
+      "label": "知识蒸馏",
+      "aliases": [
+        "知识蒸馏",
+        "模型蒸馏",
+        "蒸馏",
+        "knowledge distillation",
+        "distillation"
+      ],
+      "groups": [
+        [
+          "distillation",
+          "distill",
+          "蒸馏"
+        ]
+      ]
+    },
+    {
+      "id": "mixture_of_experts",
+      "label": "混合专家（MoE）",
+      "aliases": [
+        "混合专家模型",
+        "混合专家",
+        "专家路由",
+        "MoE",
+        "mixture of experts",
+        "mixture-of-experts"
+      ],
+      "groups": [
+        [
+          "moe",
+          "experts",
+          "expert",
+          "专家"
+        ]
+      ]
+    },
+    {
+      "id": "fine_tuning",
+      "label": "模型微调（PEFT / LoRA）",
+      "aliases": [
+        "参数高效微调",
+        "指令微调",
+        "监督微调",
+        "模型微调",
+        "微调",
+        "LoRA",
+        "PEFT",
+        "SFT",
+        "fine-tuning",
+        "finetuning",
+        "fine tuning"
+      ],
+      "groups": [
+        [
+          "tuning",
+          "finetuning",
+          "lora",
+          "peft",
+          "微调"
+        ]
+      ]
+    },
+    {
+      "id": "alignment_rlhf",
+      "label": "模型对齐与偏好优化",
+      "aliases": [
+        "偏好对齐",
+        "偏好优化",
+        "人类反馈强化学习",
+        "模型对齐",
+        "对齐",
+        "RLHF",
+        "DPO",
+        "alignment",
+        "preference optimization"
+      ],
+      "groups": [
+        [
+          "alignment",
+          "rlhf",
+          "dpo",
+          "preference",
+          "对齐"
+        ]
+      ]
+    },
+    {
+      "id": "llm_agents",
+      "label": "智能体（Agent）",
+      "aliases": [
+        "多智能体",
+        "大模型智能体",
+        "自主智能体",
+        "智能体",
+        "Agent",
+        "Agents",
+        "multi-agent",
+        "autonomous agent"
+      ],
+      "groups": [
+        [
+          "agent",
+          "agents",
+          "agentic",
+          "智能"
+        ]
+      ]
+    },
+    {
+      "id": "reasoning_cot",
+      "label": "复杂推理与思维链",
+      "aliases": [
+        "思维链",
+        "慢思考",
+        "复杂推理",
+        "数学推理",
+        "推理能力",
+        "CoT",
+        "chain-of-thought",
+        "chain of thought",
+        "reasoning"
+      ],
+      "groups": [
+        [
+          "reasoning",
+          "cot",
+          "推理"
+        ]
+      ]
+    },
+    {
+      "id": "hallucination",
+      "label": "幻觉检测与缓解",
+      "aliases": [
+        "幻觉缓解",
+        "幻觉检测",
+        "大模型幻觉",
+        "幻觉",
+        "hallucination",
+        "hallucinations"
+      ],
+      "groups": [
+        [
+          "hallucination",
+          "hallucinations",
+          "幻觉"
+        ]
+      ]
+    },
+    {
+      "id": "multimodal_models",
+      "label": "多模态模型",
+      "aliases": [
+        "多模态模型",
+        "多模态",
+        "multimodal model",
+        "multimodal"
+      ],
+      "groups": [
+        [
+          "multimodal",
+          "vlm",
+          "多模"
+        ]
+      ]
+    },
+    {
+      "id": "vision_language_models",
+      "label": "视觉语言模型（VLM）",
+      "aliases": [
+        "视觉语言模型",
+        "图文模型",
+        "vision-language model",
+        "vision-language",
+        "VLM",
+        "VLMs"
+      ],
+      "groups": [
+        [
+          "vlm",
+          "vision",
+          "visual",
+          "视觉"
+        ],
+        [
+          "vlm",
+          "language",
+          "语言"
+        ]
+      ]
+    },
+    {
+      "id": "model_parallelism",
+      "label": "模型并行",
+      "aliases": [
+        "张量并行",
+        "流水线并行",
+        "专家并行",
+        "模型并行",
+        "tensor parallelism",
+        "pipeline parallelism",
+        "expert parallelism",
+        "model parallelism",
+        "数据并行",
+        "并行",
+        "parallelism"
+      ],
+      "groups": [
+        [
+          "parallelism",
+          "parallel",
+          "并行"
+        ]
+      ]
+    },
+    {
+      "id": "long_context",
+      "label": "长上下文",
+      "aliases": [
+        "长上下文",
+        "长文本",
+        "上下文窗口",
+        "长序列",
+        "long context",
+        "long-context",
+        "context window",
+        "long sequence"
+      ],
+      "groups": [
+        [
+          "long"
+        ],
+        [
+          "context",
+          "sequence"
+        ]
+      ]
+    },
+    {
+      "id": "attention_optimization",
+      "label": "注意力优化",
+      "aliases": [
+        "注意力机制优化",
+        "注意力优化",
+        "高效注意力",
+        "注意力机制",
+        "attention optimization",
+        "efficient attention",
+        "attention mechanism"
+      ],
+      "groups": [
+        [
+          "attention",
+          "注意"
+        ]
+      ]
+    },
+    {
+      "id": "compiler_kernel_optimization",
+      "label": "算子与编译优化",
+      "aliases": [
+        "算子优化",
+        "算子融合",
+        "内核优化",
+        "编译优化",
+        "编译器优化",
+        "kernel optimization",
+        "operator fusion",
+        "compiler optimization"
+      ],
+      "groups": [
+        [
+          "kernel",
+          "compiler",
+          "operator",
+          "fusion",
+          "编译",
+          "算子"
+        ]
+      ]
+    },
+    {
+      "id": "diffusion_models",
+      "label": "扩散模型与图像生成",
+      "aliases": [
+        "扩散模型",
+        "文生图",
+        "图像生成",
+        "diffusion model",
+        "diffusion models",
+        "diffusion",
+        "text-to-image"
+      ],
+      "groups": [
+        [
+          "diffusion",
+          "扩散"
+        ]
+      ]
+    },
+    {
+      "id": "reinforcement_learning",
+      "label": "强化学习",
+      "aliases": [
+        "深度强化学习",
+        "离线强化学习",
+        "强化学习",
+        "reinforcement learning",
+        "RL"
+      ],
+      "groups": [
+        [
+          "reinforcement",
+          "rl",
+          "强化"
+        ]
+      ]
+    },
+    {
+      "id": "graph_neural_networks",
+      "label": "图神经网络（GNN）",
+      "aliases": [
+        "图神经网络",
+        "图表示学习",
+        "图学习",
+        "GNN",
+        "graph neural network",
+        "graph neural networks"
+      ],
+      "groups": [
+        [
+          "graph",
+          "gnn",
+          "图"
+        ]
+      ]
+    },
+    {
+      "id": "code_generation",
+      "label": "代码生成与程序合成",
+      "aliases": [
+        "代码生成",
+        "程序合成",
+        "代码补全",
+        "code generation",
+        "program synthesis"
+      ],
+      "groups": [
+        [
+          "code",
+          "coding",
+          "program",
+          "代码"
+        ],
+        [
+          "generation",
+          "synthesis",
+          "completion",
+          "生成"
+        ]
+      ]
+    },
+    {
+      "id": "vector_search",
+      "label": "向量检索",
+      "aliases": [
+        "向量检索",
+        "向量数据库",
+        "近似最近邻",
+        "ANN",
+        "vector search",
+        "vector database",
+        "approximate nearest neighbor"
+      ],
+      "groups": [
+        [
+          "vector",
+          "ann",
+          "向量"
+        ],
+        [
+          "search",
+          "retrieval",
+          "index",
+          "检索"
+        ]
+      ]
+    },
+    {
+      "id": "fuzzing_vulnerability",
+      "label": "模糊测试与漏洞检测",
+      "aliases": [
+        "模糊测试",
+        "漏洞检测",
+        "漏洞挖掘",
+        "fuzzing",
+        "vulnerability detection"
+      ],
+      "groups": [
+        [
+          "fuzzing",
+          "fuzzer",
+          "vulnerability",
+          "漏洞",
+          "模糊"
+        ]
+      ]
+    },
+    {
+      "id": "privacy_security",
+      "label": "隐私与安全",
+      "aliases": [
+        "隐私保护",
+        "隐私安全",
+        "数据隐私",
+        "模型安全",
+        "隐私",
+        "安全",
+        "privacy-preserving",
+        "privacy protection",
+        "data privacy",
+        "model security",
+        "privacy",
+        "security"
+      ],
+      "groups": [
+        [
+          "privacy",
+          "security",
+          "confidential",
+          "隐私",
+          "安全"
+        ]
+      ]
+    }
+  ]
+}

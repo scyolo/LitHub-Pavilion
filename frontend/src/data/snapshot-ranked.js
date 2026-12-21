@@ -7,6 +7,7 @@ import { createConferenceScope } from './conference-scope.js';
 import { acceptedTitleParams, attachAcceptedReferences } from './accepted-publications.js';
 import { authorTokens, normalizeAuthorName, compareAuthorNames } from './author-search.js';
 import { decodeRankingColumns, decodePostingGroups } from './compact-index.js';
+import { hasChinese, localizedTitleKey, resolveResearchQuery, researchTokenGroups, researchMetadata } from './research-query.js';
 
 const invalid = () => readerError("分页索引校验失败，请重新发布快照", 503, "INVALID_SNAPSHOT");
 
@@ -257,9 +258,9 @@ export function createRankedReader({ descriptor, manifest, catalog, batches, car
         || !Number.isSafeInteger(row[1]) || row[1] < 1)) throw invalid();
     return new Set(rows.filter(row => row[0] === title).map(row => row[1]));
   }
-  async function termRows(tokens, fuzzy, title, context) {
-    let tokenGroups = tokens.map(t => [t]);
-    if (fuzzy && tokens.length) {
+  async function termRows(tokens, fuzzy, title, context, research) {
+    let tokenGroups = research ? researchTokenGroups(research) : tokens.map(t => [t]);
+    if (fuzzy && tokens.length && !hasChinese(title)) {
       const terms = await vocabulary.run("terms", async shared => {
         const rows = await batches(descriptor.search.vocabulary, shared);
         if(rows[0]?.[0]!=='$vocab'&&rows.some(row => !Array.isArray(row) || row.length !== 2 || !/^[a-z0-9]+$/.test(row[0])
@@ -286,19 +287,27 @@ export function createRankedReader({ descriptor, manifest, catalog, batches, car
     return { tokenGroups, expanded, rows };
   }
   async function prepare(params, fuzzy, context) {
-    const title = normalizedTitle(params.q), exactPromise = titleMatches(title, context);
-    if (params.match === 'exact') {
+    const title = localizedTitleKey(params.q);
+    const exactPromise = titleMatches(title, context);
+    if (params.match === 'exact' || (hasChinese(params.q) && (params.match || 'auto') === 'auto')) {
       const ids = await exactPromise;
-      return { ids, scores: new Map([...ids].map(id => [id, 0])), priorities: new Map([...ids].map(id => [id, 0])), expansions: [], mode: 'exact' };
+      if (params.match === 'exact' || ids.size) {
+        const scores = new Map([...ids].map(id => [id, 0]));
+        return { ids, scores, priorities: scores, expansions: [], mode: 'exact' };
+      }
     }
+    const research = resolveResearchQuery(params.q, params.match || 'auto');
     let tokens, tokenError;
-    try { tokens = queryTokens(params.q); } catch (error) { tokenError = error; tokens = []; }
+    try { tokens = research ? [...new Set(researchTokenGroups(research).flat())] : queryTokens(params.q); } catch (error) { tokenError = error; tokens = []; }
     // Same request budget and shared cancellation scope: do not serialize
     // independent title and posting downloads behind one another's latency.
     const [exact, { tokenGroups, expanded, rows }] = await Promise.all([
-      exactPromise, termRows(tokens, fuzzy, title, context),
+      exactPromise, termRows(tokens, fuzzy, title, context, research),
     ]);
-    if (tokenError) tokens = queryTokens(params.q, exact.size > 0);
+    if (tokenError) {
+      const allowExactFallback = exact.size > 0 && (!hasChinese(params.q) || (params.match || 'auto') === 'auto');
+      tokens = queryTokens(params.q, allowExactFallback);
+    }
     const scores = new Map(), priorities = new Map();
     // Keep one reference to each verified posting. Separate frequency, length,
     // position and single-term merge maps duplicated the same document IDs.
@@ -331,28 +340,52 @@ export function createRankedReader({ descriptor, manifest, catalog, batches, car
       }
       if (!matches) continue;
       ids.add(id);
-      const titlePositions = postings.get(phrase[0])?.get(id)?.[4] || [];
-      const phraseMatch = phrase.length === 1 ? titlePositions.length > 0
-        : titlePositions.some(start => phrase.every((token, i) => postings.get(token)?.get(id)?.[4].includes(start + i)));
-      priorities.set(id, exact.has(id) ? 0 : phraseMatch ? 1
-        : tokens.every(token => postings.get(token)?.get(id)?.[4].length) ? 2
-        : tokens.every(token => postings.get(token)?.has(id)) ? 3 : 4);
+      if (research) {
+        const allGroupsInTitle = tokenGroups.every(terms => terms.some(term => postings.get(term)?.get(id)?.[4].length));
+        const anyGroupInTitle = allGroupsInTitle || tokenGroups.some(terms => terms.some(term => postings.get(term)?.get(id)?.[4].length));
+        priorities.set(id, exact.has(id) ? 0 : allGroupsInTitle ? 1 : anyGroupInTitle ? 2 : 3);
+      } else {
+        const titlePositions = postings.get(phrase[0])?.get(id)?.[4] || [];
+        const phraseMatch = phrase.length === 1 ? titlePositions.length > 0
+          : titlePositions.some(start => phrase.every((token, i) => postings.get(token)?.get(id)?.[4].includes(start + i)));
+        priorities.set(id, exact.has(id) ? 0 : phraseMatch ? 1
+          : tokens.every(token => postings.get(token)?.get(id)?.[4].length) ? 2
+          : tokens.every(token => postings.get(token)?.has(id)) ? 3 : 4);
+      }
       scores.set(id, score);
     }
     for(const id of exact){if(!scores.has(id))scores.set(id,0);priorities.set(id,0);}
-    // A single alternative supplying all AND candidates is enough for their
-    // immutable metadata/cards; don't read companions for unused expansions.
     let anchorTerms = grouped[0]?.terms;
-    if(fuzzy&&anchorTerms?.length>1) {
-      const candidateIds=[...ids].filter(id=>!exact.has(id));
-      const covering=anchorTerms.find(term=>candidateIds.every(id=>postings.get(term)?.has(id)));
-      if(covering)anchorTerms=[covering];
+    if((fuzzy || research)&&anchorTerms?.length>1) {
+      const uncovered = new Set([...ids].filter(id => !exact.has(id)));
+      const selected = [];
+      const remaining = anchorTerms.filter(term => {
+        const table = postings.get(term);
+        if (!table?.size) return false;
+        for (const id of uncovered) if (table.has(id)) return true;
+        return false;
+      });
+      while (uncovered.size && remaining.length) {
+        let bestIndex = 0, bestCount = -1;
+        for (let index = 0; index < remaining.length; index++) {
+          const table = postings.get(remaining[index]);
+          let count = 0;
+          for (const id of uncovered) if (table.has(id)) count++;
+          if (count > bestCount) { bestCount = count; bestIndex = index; }
+        }
+        if (bestCount <= 0) break;
+        const chosen = remaining.splice(bestIndex, 1)[0];
+        selected.push(chosen);
+        const table = postings.get(chosen);
+        for (const id of [...uncovered]) if (table.has(id)) uncovered.delete(id);
+      }
+      if (!uncovered.size) anchorTerms = selected;
     }
-    return {ids,scores,priorities,anchorTerms,exactIds:exact,mode:fuzzy?'fuzzy':'keywords',expansions:fuzzy?tokenGroups.map((terms,i)=>({token:tokens[i],alternatives:terms.slice(1)})).filter(r=>r.alternatives.length):[]};
+    return {ids,scores,priorities,anchorTerms,exactIds:exact,research,mode:research?'research':fuzzy?'fuzzy':'keywords',expansions:fuzzy?tokenGroups.map((terms,i)=>({token:tokens[i],alternatives:terms.slice(1)})).filter(r=>r.alternatives.length):[]};
   }
   function query(params, fuzzy, context) {
     if(typeof params.q!=='string'||params.q.length>2000)queryTokens(params.q);
-    const key=JSON.stringify([params.q,params.match==='exact',fuzzy]);
+    const key=JSON.stringify([params.q,params.match || 'auto',fuzzy]);
     return queries.run(key, shared => prepare(params, fuzzy, shared), context);
   }
   function publishedPage(params, filters, offset, end) {
@@ -397,7 +430,7 @@ export function createRankedReader({ descriptor, manifest, catalog, batches, car
       let rows,hints;
       if(isSearch&&!selectedTopic&&!authorSearch)[rows,hints]=await Promise.all([matchingRankRows(prepared,filters,shared),hintedCards(prepared,shared)]);
       else {rows=await rankRows(prepared?.ids,filters,shared);hints=new Map();}
-      if(isSearch&&!selectedTopic&&mode==='auto'&&!rows.length){prepared=await query(params,true,shared);[rows,hints]=await Promise.all([matchingRankRows(prepared,filters,shared),hintedCards(prepared,shared)]);}
+      if(isSearch&&!selectedTopic&&mode==='auto'&&!prepared.research&&!hasChinese(params.q)&&!rows.length){prepared=await query(params,true,shared);[rows,hints]=await Promise.all([matchingRankRows(prepared,filters,shared),hintedCards(prepared,shared)]);}
       const column={publication_desc:3,created_desc:4,year_desc:2,citation_desc:5}[filters.sort];
       rows.sort((a,b)=>(column?b[column]-a[column]:prepared.priorities.get(a[0])-prepared.priorities.get(b[0])||prepared.scores.get(a[0])-prepared.scores.get(b[0]))||b[0]-a[0]);
       return { rows, prepared, hints };
@@ -413,7 +446,7 @@ export function createRankedReader({ descriptor, manifest, catalog, batches, car
     }
     const loaded = await pageCards(page.map(row => row[0]), hints, context);
     const items = isSearch ? loaded.map(card => ({...card, score: selectedTopic || authorSearch ? 0 : Number(prepared.scores.get(card.id).toFixed(4)), ...(authorSearch ? {matched_authors: prepared.namesById.get(card.id)} : {})})) : loaded;
-    const result = {total:rows.length,page:filters.page,size:filters.size,...(isSearch?{match_mode:prepared.mode,query_expansions:prepared.expansions}:{}),...(authorSearch ? {effective_sort: filters.sort} : {}),...(selectedTopic?{query_topic:{code:selectedTopic.code,name:selectedTopic.name},effective_sort:filters.sort}:{}),items};
+    const result = {total:rows.length,page:filters.page,size:filters.size,...(isSearch?{match_mode:prepared.mode,query_expansions:prepared.expansions,...researchMetadata(prepared.research)}:{}),...(authorSearch ? {effective_sort: filters.sort} : {}),...(selectedTopic?{query_topic:{code:selectedTopic.code,name:selectedTopic.name},effective_sort:filters.sort}:{}),items};
     return attachAcceptedReferences(catalog, result, isSearch ? params.q : '', params);
   }};
 }

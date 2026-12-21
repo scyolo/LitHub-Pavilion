@@ -30,6 +30,50 @@ def test_single_version_stage_validates_current_and_does_not_publish_old_assets(
     assert before=={p.name:p.read_bytes() for p in source.iterdir()}
 
 
+def test_single_version_stage_prunes_stale_hashed_assets_and_previous_manifest(session_factory, sample_paper, tmp_path):
+    source, target = tmp_path / "source", tmp_path / "target"
+    manifest = export_snapshot(session_factory, source)
+    MODULE.prepare_snapshot(source, target)
+    stale_paper = target / f"papers-{'a' * 64}.json.gz"
+    stale_reader = target / f"search-{'b' * 64}.json.gz"
+    stale_paper.write_bytes(b"stale paper asset")
+    stale_reader.write_bytes(b"stale reader asset")
+    (target / "previous-manifest.json").write_text("{}", encoding="utf-8")
+    (target / "keep.txt").write_text("unrelated file", encoding="utf-8")
+
+    assert MODULE.prepare_snapshot(source, target, single_version=True) == manifest
+
+    assert validate_snapshot(target) == manifest
+    assert not stale_paper.exists()
+    assert not stale_reader.exists()
+    assert not (target / "previous-manifest.json").exists()
+    assert (target / "keep.txt").read_text(encoding="utf-8") == "unrelated file"
+
+
+def test_single_version_stage_keeps_stale_assets_until_new_manifest_validates(
+    session_factory, sample_paper, tmp_path, monkeypatch,
+):
+    source, target = tmp_path / "source", tmp_path / "target"
+    export_snapshot(session_factory, source)
+    MODULE.prepare_snapshot(source, target)
+    original_manifest = (target / "manifest.json").read_bytes()
+    stale = target / f"search-{'c' * 64}.json.gz"
+    stale.write_bytes(b"stale reader asset")
+    original_validate = MODULE._validate_contents
+
+    def fail_new_manifest(directory, manifest):
+        if Path(directory) == target:
+            raise ValueError("simulated final validation failure")
+        return original_validate(directory, manifest)
+
+    monkeypatch.setattr(MODULE, "_validate_contents", fail_new_manifest)
+    with pytest.raises(ValueError, match="final validation"):
+        MODULE.prepare_snapshot(source, target, single_version=True)
+
+    assert (target / "manifest.json").read_bytes() == original_manifest
+    assert stale.read_bytes() == b"stale reader asset"
+
+
 def test_pages_stages_only_validated_public_assets(session_factory, sample_paper, tmp_path):
     source, target = tmp_path / "source", tmp_path / "target"
     manifest = export_snapshot(session_factory, source)
@@ -223,7 +267,7 @@ def test_current_reader_staging_still_checks_final_copied_rows(
 
     monkeypatch.setattr(MODULE.shutil, "copyfile", corrupt_copy)
     monkeypatch.setattr(MODULE, "_validate_contents", validate)
-    with pytest.raises(ValueError, match="hash"):
+    with pytest.raises(ValueError, match="hash|compression"):
         MODULE.prepare_snapshot(source, target)
     assert validations == [target]
     assert not (target / "manifest.json").exists()

@@ -92,8 +92,10 @@ it('includes official affiliations when a linked source is chosen and exposes th
   await waitFor(() => expect(api.papers).toHaveBeenCalledWith(expect.objectContaining({venue: 'VIS', include_associated: '1'}), expect.anything()));
   expect(screen.getByRole('checkbox', {name: '包含官方期刊发表关联'})).toBeChecked();
   expect(screen.getByText(/关联论文按期刊发表年份筛选/)).toBeInTheDocument();
+  const previousCalls = api.papers.mock.calls.length;
   fireEvent.click(screen.getByRole('button', {name: /^全部来源/}));
-  await waitFor(() => expect(api.papers.mock.calls.at(-1)[0]).not.toHaveProperty('include_associated'));
+  await waitFor(() => expect(api.papers.mock.calls.length).toBeGreaterThan(previousCalls));
+  expect(api.papers.mock.calls.at(-1)[0]).not.toHaveProperty('include_associated');
 });
 
 it('shows a verified accepted paper without calling it a published result or an empty search', async () => {
@@ -105,4 +107,28 @@ it('shows a verified accepted paper without calling it a published result or an 
   expect(screen.getByText('官方已录用 · 出版待核验')).toBeInTheDocument();
   expect(screen.getByText(/上方录用记录不计入正式论文总数/)).toBeInTheDocument();
   expect(screen.queryByText('清除所有筛选')).not.toBeInTheDocument();
+});
+
+it('renders one research-concept explanation without duplicating the alias rewrite banner', async () => {
+  api.search.mockResolvedValue({
+    total: 1, items: [], page: 1, size: 20, match_mode: 'research',
+    query_concepts: [{ id: 'kv_cache_offload', label: 'KV Cache 卸载' }],
+    query_rewrite: '(kv OR key) AND (cache OR caching) AND (offload OR offloading OR swap OR swapping)',
+    query_unresolved: [],
+  });
+  show('/papers?q=KV%E5%8D%B8%E8%BD%BD');
+  expect(await screen.findByText(/检索已解析为：KV Cache 卸载/)).toBeInTheDocument();
+  expect(screen.queryByText(/按常见写法/)).not.toBeInTheDocument();
+});
+
+it('explains unresolved-only Chinese queries clearly without showing an alias rewrite banner', async () => {
+  api.search.mockResolvedValue({
+    total: 0, items: [], page: 1, size: 20, match_mode: 'research',
+    query_concepts: [],
+    query_rewrite: '未知研究短语',
+    query_unresolved: ['未知研究短语'],
+  });
+  show('/papers?q=%E6%9C%AA%E7%9F%A5%E7%A0%94%E7%A9%B6%E7%9F%AD%E8%AF%AD');
+  expect(await screen.findByText(/未匹配到预置研究概念，当前按中文题名词项检索“未知研究短语”/)).toBeInTheDocument();
+  expect(screen.queryByText(/按常见写法/)).not.toBeInTheDocument();
 });

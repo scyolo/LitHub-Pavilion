@@ -45,6 +45,8 @@ class Paper(Base):
     openalex_id: Mapped[str | None] = mapped_column(Text, unique=True)
     publisher_key: Mapped[str | None] = mapped_column(Text, unique=True)  # canonical official article URL
     title: Mapped[str] = mapped_column(Text)
+    title_zh: Mapped[str | None] = mapped_column(Text)
+    title_zh_machine: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     title_norm: Mapped[str] = mapped_column(Text)
     abstract: Mapped[str | None] = mapped_column(Text)
     venue_id: Mapped[int] = mapped_column(ForeignKey("venues.id"))
@@ -87,6 +89,7 @@ class Paper(Base):
         Index("ix_papers_venue_year", "venue_id", "year"),
         Index("ix_papers_year", "year"),
         Index("ix_papers_title_norm", "title_norm"),
+        Index("ix_papers_title_zh", "title_zh"),
         Index("ix_papers_created_at", "created_at"),
         Index("ix_papers_pdf_pending", "pdf_status", sqlite_where=text("pdf_status='pending'")),
     )
@@ -234,7 +237,7 @@ FTS_DDL = [
     END
     """,
     """
-    CREATE TRIGGER IF NOT EXISTS papers_fts_au AFTER UPDATE ON papers BEGIN
+    CREATE TRIGGER IF NOT EXISTS papers_fts_au AFTER UPDATE OF id, title, abstract ON papers BEGIN
       INSERT INTO papers_fts(papers_fts, rowid, title, abstract)
       VALUES ('delete', old.id, old.title, coalesce(old.abstract, ''));
       INSERT INTO papers_fts(rowid, title, abstract)
@@ -254,6 +257,29 @@ FTS_DDL = [
     """,
     """
     CREATE VIRTUAL TABLE IF NOT EXISTS paper_titles_vocab USING fts5vocab(paper_titles_fts, 'row')
+    """,
+    """
+    CREATE VIRTUAL TABLE IF NOT EXISTS paper_localized_fts USING fts5(
+        terms, tokenize='unicode61'
+    )
+    """,
+    """
+    CREATE TRIGGER IF NOT EXISTS paper_localized_fts_ai AFTER INSERT ON papers BEGIN
+      INSERT INTO paper_localized_fts(rowid, terms)
+      VALUES (new.id, api_localized_search_terms(new.title_zh));
+    END
+    """,
+    """
+    CREATE TRIGGER IF NOT EXISTS paper_localized_fts_au AFTER UPDATE OF title_zh ON papers BEGIN
+      DELETE FROM paper_localized_fts WHERE rowid = old.id;
+      INSERT INTO paper_localized_fts(rowid, terms)
+      VALUES (new.id, api_localized_search_terms(new.title_zh));
+    END
+    """,
+    """
+    CREATE TRIGGER IF NOT EXISTS paper_localized_fts_ad AFTER DELETE ON papers BEGIN
+      DELETE FROM paper_localized_fts WHERE rowid = old.id;
+    END
     """,
     """
     CREATE TRIGGER IF NOT EXISTS paper_titles_fts_ai AFTER INSERT ON papers BEGIN

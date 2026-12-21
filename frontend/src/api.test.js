@@ -56,7 +56,9 @@ describe("data source selection", () => {
     unsubscribe();
   });
   it.each([400, 403, 404, 409, 429])("does not replace a real API error %s with an old snapshot", async (status) => {
-    vi.stubGlobal("fetch", vi.fn(async () => response({ error: { message: "API validation" } }, status)));
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(response({ status: "ok", db: "ok" }))
+      .mockResolvedValueOnce(response({ error: { message: "API validation" } }, status)));
     const { api, snapshotCall } = await setup("auto");
     await expect(api.paper(999)).rejects.toMatchObject({ status });
     expect(api.isSnapshot).toBe(false);
@@ -82,12 +84,13 @@ describe("data source selection", () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
   it("requests only explorer facets live and reuses the scoped dashboard in snapshot mode", async () => {
-    const fetcher = vi.fn().mockResolvedValueOnce(response({ directions: [] })).mockRejectedValueOnce(new TypeError("offline"));
+    const fetcher = vi.fn().mockResolvedValueOnce(response({ status: "ok", db: "ok" }))
+      .mockResolvedValueOnce(response({ directions: [] })).mockRejectedValueOnce(new TypeError("offline"));
     vi.stubGlobal("fetch", fetcher);
     const { api, snapshotCall } = await setup("auto");
     const scope = { level: "A", type: "conf" };
     await api.facets(scope);
-    expect(fetcher.mock.calls[0][0].searchParams.get("facets_only")).toBe("true");
+    expect(fetcher.mock.calls[1][0].searchParams.get("facets_only")).toBe("true");
     await api.facets(scope);
     expect(snapshotCall).toHaveBeenCalledWith("dashboard", scope, undefined);
   });
@@ -110,6 +113,16 @@ describe("data source selection", () => {
     const pending = api.papers({});
     await vi.advanceTimersByTimeAsync(8000);
     expect(await pending).toMatchObject({ source: "snapshot" });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch.mock.calls[0][0].pathname).toBe("/api/health");
+  });
+  it("checks the backend before waiting on a cold data request and falls back promptly", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => response({ status: "degraded", db: "error" }, 503)));
+    const { api, snapshotCall } = await setup("auto");
+    expect(await api.search({ q: "KV卸载" })).toMatchObject({ source: "snapshot" });
+    expect(snapshotCall).toHaveBeenCalledOnce();
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(fetch.mock.calls[0][0].pathname).toBe("/api/health");
   });
   it("does not retry mutation requests against either the snapshot or the live API", async () => {
     const fetcher = vi.fn(async () => response({ error: { message: "unavailable" } }, 503));

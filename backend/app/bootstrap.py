@@ -96,6 +96,17 @@ def initialize_database(engine, seeds_dir: Path | None = None) -> None:
         from app.migrations import migrate_publisher_identity
         _backup(engine)
         migrate_publisher_identity(engine)
+    if existing.has_table("papers"):
+        columns = {column["name"] for column in inspect(engine).get_columns("papers")}
+        if not {"title_zh", "title_zh_machine"} <= columns:
+            _backup(engine)
+            with engine.begin() as connection:
+                connection.exec_driver_sql("BEGIN IMMEDIATE")
+                if "title_zh" not in columns:
+                    connection.exec_driver_sql("ALTER TABLE papers ADD COLUMN title_zh TEXT")
+                if "title_zh_machine" not in columns:
+                    connection.exec_driver_sql("ALTER TABLE papers ADD COLUMN title_zh_machine INTEGER NOT NULL DEFAULT 0")
+                connection.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_papers_title_zh ON papers(title_zh)")
     if existing.has_table("venues"):
         mapping = next(column for column in inspect(engine).get_columns("venues") if column["name"] == "dblp_stream")
         if not mapping["nullable"]:
@@ -124,10 +135,21 @@ def initialize_database(engine, seeds_dir: Path | None = None) -> None:
             connection.exec_driver_sql("BEGIN IMMEDIATE")
         fts_exists = connection.exec_driver_sql("SELECT 1 FROM sqlite_master WHERE type='table' AND name='papers_fts'").first() is not None
         titles_exist = connection.exec_driver_sql("SELECT 1 FROM sqlite_master WHERE type='table' AND name='paper_titles_fts'").first() is not None
+        localized_exists = connection.exec_driver_sql("SELECT 1 FROM sqlite_master WHERE type='table' AND name='paper_localized_fts'").first() is not None
         from app.services.author_search import author_search_terms
+        from app.services.search_tokens import localized_search_terms, localized_title_key
 
         connection.connection.driver_connection.create_function(
             "api_author_search_terms", 1, author_search_terms, deterministic=True)
+        connection.connection.driver_connection.create_function(
+            "api_localized_search_terms", 1, localized_search_terms, deterministic=True)
+        connection.connection.driver_connection.create_function(
+            "api_localized_title_key", 1, localized_title_key, deterministic=True)
+        old_trigger = connection.exec_driver_sql(
+            "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='papers_fts_au'"
+        ).scalar()
+        if old_trigger and 'AFTER UPDATE ON papers' in old_trigger:
+            connection.exec_driver_sql('DROP TRIGGER papers_fts_au')
         for statement in FTS_DDL:
             connection.exec_driver_sql(statement)
         if not author_index_exists:
@@ -139,5 +161,10 @@ def initialize_database(engine, seeds_dir: Path | None = None) -> None:
         if not titles_exist:
             connection.exec_driver_sql("INSERT INTO paper_titles_fts(paper_titles_fts) VALUES('rebuild')")
             connection.exec_driver_sql("INSERT INTO paper_titles_fts(paper_titles_fts, rank) VALUES('integrity-check', 1)")
+        if not localized_exists:
+            connection.exec_driver_sql("""
+                INSERT INTO paper_localized_fts(rowid, terms)
+                SELECT id, api_localized_search_terms(title_zh) FROM papers WHERE title_zh IS NOT NULL
+            """)
     with Session(engine) as session:
         seed_missing(session, Path(seeds_dir or settings.seeds_dir))

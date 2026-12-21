@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "policy": "仅校订统计/机器学习中 censored 的明确术语误译；此处指删失（观测受到限制），不指内容审查。修订按原题和可用摘要复核，其余机译仍需持续抽样。",
+  "entries": [
+    {
+      "paper_id": 37460,
+      "title": "Learning Thresholds with Latent Values and Censored Feedback",
+      "year": 2024,
+      "venue": "ICLR",
+      "official_url": "https://doi.org/10.48550/arxiv.2312.04653",
+      "title_zh": "基于潜在取值与删失反馈的阈值学习",
+      "translation_note": "统计语境中的 censored 指删失数据或删失反馈（观测受限），不是内容审查；根据论文原题与可用摘要校订。",
+      "source_url": "https://openreview.net/forum?id=qaKRfobbTg"
+    },
+    {
+      "paper_id": 67891,
+      "title": "Cost of Structural Learning Under Censored Feedback: A Threshold-Bandit Approach",
+      "year": 2026,
+      "venue": "IJCAI",
+      "official_url": "https://doi.org/10.24963/ijcai.2026/495",
+      "title_zh": "删失反馈下结构学习的成本：阈值多臂赌博机方法",
+      "translation_note": "统计语境中的 censored 指删失数据或删失反馈（观测受限），不是内容审查；根据论文原题与可用摘要校订。",
+      "source_url": "https://www.ijcai.org/proceedings/2026/495"
+    },
+    {
+      "paper_id": 127919,
+      "title": "Bayesian Active Learning for Censored Regression",
+      "year": 2025,
+      "venue": "ECML-PKDD",
+      "official_url": "https://doi.org/10.1007/978-3-032-05981-9_3",
+      "title_zh": "面向删失回归的贝叶斯主动学习",
+      "translation_note": "统计语境中的 censored 指删失数据或删失反馈（观测受限），不是内容审查；根据论文原题与可用摘要校订。",
+      "source_url": "https://doi.org/10.1007/978-3-032-05981-9_3"
+    },
+    {
+      "paper_id": 217056,
+      "title": "Weighted neural network and weighted least square estimators under censorship",
+      "year": 2026,
+      "venue": "Neural Networks",
+      "official_url": "https://doi.org/10.1016/j.neunet.2026.109036",
+      "title_zh": "删失条件下的加权神经网络与加权最小二乘估计",
+      "translation_note": "统计语境中的 censored 指删失数据或删失反馈（观测受限），不是内容审查；根据论文原题与可用摘要校订。",
+      "source_url": "https://doi.org/10.1016/j.neunet.2026.109036"
+    }
+  ]
+}

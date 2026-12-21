@@ -18,7 +18,7 @@ if(paged.search.lookup) {
   for(const entry of Object.values(paged.search.lookup.parts)) {
     const directory=unpackDescriptor(JSON.parse(gunzipSync(await readFile(new URL(entry.path,process.env.SNAPSHOT_DIR?pathToFileURL(resolve(process.env.SNAPSHOT_DIR)+'/'):new URL('../static/snapshot/',import.meta.url))))));
     Object.assign(paged.search.terms,directory.terms);Object.assign(paged.search.titles,directory.titles);
-    Object.assign(paged.search.metadata.terms,directory.metadata);Object.assign(paged.search.hints.terms,directory.hints);
+    Object.assign(paged.search.metadata.terms,directory.metadata);if(paged.search.hints)Object.assign(paged.search.hints.terms,directory.hints||{});
   }
 }
 // Independent old algorithm: materialize all candidate titles/cards, ignoring

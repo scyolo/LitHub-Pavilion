@@ -3,7 +3,7 @@ import re
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import Float, Integer, bindparam, func, literal, select, text, union_all
+from sqlalchemy import Float, Integer, and_, bindparam, func, literal, or_, select, text, union_all
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db
@@ -14,6 +14,12 @@ from app.cleaning import normalize_title
 from app.services.fuzzy_terms import expand_tokens, title_vocabulary
 from app.services.search_tokens import stemmer
 from app.services.query_aliases import keyword_query, query_topic
+from app.services.research_query import (
+    literal_research_groups,
+    compile_research_match,
+    resolve_research_query,
+)
+from app.services.search_tokens import localized_title_key, localized_tokens
 
 router = APIRouter(prefix="/api/search", tags=["search"])
 
@@ -28,6 +34,8 @@ def _build_match_expr(q: str, *, exact_title=False) -> str | None:
     if len(q) > MAX_TITLE_QUERY:
         raise bad_request('完整标题最多 2000 字符')
     tokens = _TOKEN_RE.findall(normalize_title(q))
+    if _CJK_RE.search(q) and exact_title:
+        return None
     if not tokens or _CJK_RE.search(q):
         if exact_title and tokens:
             return None
@@ -43,32 +51,166 @@ def _build_match_expr(q: str, *, exact_title=False) -> str | None:
     return " AND ".join(terms)
 
 
-def search_predicate(q: str, match_expr: str | None):
-    exact = Paper.title_norm == normalize_title(q)
+def search_predicate(q: str, match_expr: str | None, *, exact_chinese=False):
+    exact = Paper.title_norm == normalize_title(q) if not _CJK_RE.search(q) else False
+    exact_zh = _localized_exact_predicate(q) if exact_chinese or _CJK_RE.search(q) else False
     if match_expr is None:
-        return exact
+        return or_(exact, exact_zh)
     # A normalized title index covers scientific Unicode without scanning the
     # entire paper table for every keystroke or weakening token boundaries.
     # IN already deduplicates the three streams into one rowid lookup.
     return Paper.id.in_(union_all(
-        select(Paper.id).where(exact),
+        select(Paper.id).where(exact) if exact is not False else select(Paper.id).where(False),
+        select(Paper.id).where(exact_zh) if exact_zh is not False else select(Paper.id).where(False),
         text("SELECT rowid FROM papers_fts WHERE papers_fts MATCH :match_q").columns(rowid=Integer),
         text("SELECT rowid FROM paper_titles_fts WHERE paper_titles_fts MATCH :match_q").columns(rowid=Integer),
     ))
 
 
+def _localized_exact_predicate(q: str):
+    """Use one localized FTS posting to bound normalized-title verification."""
+    tokens = localized_tokens(q)
+    if not tokens:
+        return False
+    # Any indexed token in an exact title is a safe candidate filter. Pick the
+    # longest to keep common CJK bigrams and short ASCII fragments bounded.
+    token = max(tokens, key=len)
+    expression = '"' + token.replace('"', '""') + '"'
+    candidates = text(
+        "SELECT rowid FROM paper_localized_fts WHERE paper_localized_fts MATCH :localized_exact"
+    ).bindparams(bindparam("localized_exact", value=expression)).columns(rowid=Integer)
+    return and_(
+        Paper.id.in_(candidates),
+        func.api_localized_title_key(Paper.title_zh) == localized_title_key(q),
+    )
 
-def _search_page(db, filters, q, match_expr, sort, page, size):
+
+
+def _filter_localized_research_ids(db, candidate_ids: set[int], groups: list[dict]) -> set[int]:
+    """Narrow a small localized candidate set across English and localized FTS."""
+    remaining = set(candidate_ids)
+    if not remaining:
+        return remaining
+    en_stmt = text(
+        "SELECT rowid FROM papers_fts WHERE papers_fts MATCH :expr AND rowid IN :ids"
+    ).bindparams(bindparam("ids", expanding=True))
+    zh_stmt = text(
+        "SELECT rowid FROM paper_localized_fts WHERE paper_localized_fts MATCH :expr AND rowid IN :ids"
+    ).bindparams(bindparam("ids", expanding=True))
+    for group in groups:
+        ids_list = sorted(remaining)
+        matched = set()
+        if group["english"] is not None:
+            matched.update(row[0] for row in db.execute(en_stmt, {"expr": group["english"], "ids": ids_list}).all())
+        if group["localized"] is not None:
+            matched.update(row[0] for row in db.execute(zh_stmt, {"expr": group["localized"], "ids": ids_list}).all())
+        remaining &= matched
+        if not remaining:
+            break
+    return remaining
+
+
+def _search_page(db, filters, q, match_expr, sort, page, size, *, research=False,
+                 research_groups=None, exact_chinese=False):
     scoped = paper_query(db, filters)
-    query = scoped.filter(search_predicate(q, match_expr))
-    if match_expr is not None:
-        query = query.params(match_q=match_expr)
+    fast_research_english_only = False
+    if research:
+        groups = research_groups or []
+        if not groups:
+            raise bad_request("研究方向检索词为空")
+        localized_only = [group["localized"] for group in groups if group["english"] is None and group["localized"] is not None]
+        use_cte = False
+        if localized_only:
+            loc_expr = " AND ".join(localized_only)
+            loc_ids = {
+                row[0] for row in db.execute(
+                    text("SELECT rowid FROM paper_localized_fts WHERE paper_localized_fts MATCH :loc_q LIMIT 501"),
+                    {"loc_q": loc_expr},
+                ).all()
+            }
+            if not loc_ids:
+                return 0, [], {}
+            if len(loc_ids) <= 500:
+                mixed_groups = [group for group in groups if group["english"] is not None]
+                matched_ids = _filter_localized_research_ids(db, loc_ids, mixed_groups)
+                if not matched_ids:
+                    return 0, [], {}
+                query = scoped.filter(Paper.id.in_(sorted(matched_ids)))
+            else:
+                use_cte = True
+        elif match_expr is not None:
+            any_localized = " OR ".join(group["localized"] for group in groups if group["localized"] is not None)
+            loc_ids = {
+                row[0] for row in db.execute(
+                    text("SELECT rowid FROM paper_localized_fts WHERE paper_localized_fts MATCH :loc_q LIMIT 501"),
+                    {"loc_q": any_localized},
+                ).all()
+            } if any_localized else set()
+            if len(loc_ids) <= 500:
+                extra_ids = _filter_localized_research_ids(db, loc_ids, groups) if loc_ids else set()
+                english_fts = text(
+                    "SELECT rowid AS paper_id FROM papers_fts WHERE papers_fts MATCH :research_en_all"
+                ).columns(paper_id=Integer)
+                if extra_ids:
+                    query = scoped.filter(or_(
+                        Paper.id.in_(english_fts),
+                        Paper.id.in_(sorted(extra_ids)),
+                    )).params(research_en_all=match_expr)
+                else:
+                    fast_research_english_only = True
+                    query = scoped.filter(Paper.id.in_(english_fts)).params(research_en_all=match_expr)
+            else:
+                use_cte = True
+        else:
+            use_cte = True
+        if use_cte:
+            ctes, params = [], {}
+            for index, expressions in enumerate(groups):
+                name, english_key, localized_key = f"research_group_{index}", f"research_en_{index}", f"research_local_{index}"
+                sources = []
+                if expressions["english"] is not None:
+                    sources.append(f"SELECT rowid AS paper_id FROM papers_fts WHERE papers_fts MATCH :{english_key}")
+                    params[english_key] = expressions["english"]
+                if expressions["localized"] is not None:
+                    sources.append(f"SELECT rowid AS paper_id FROM paper_localized_fts WHERE paper_localized_fts MATCH :{localized_key}")
+                    params[localized_key] = expressions["localized"]
+                ctes.append(f"{name} AS ({' UNION '.join(sources)})")
+            joins = " ".join(f"JOIN research_group_{index} USING (paper_id)" for index in range(1, len(ctes)))
+            candidate_sql = text(
+                "WITH " + ", ".join(ctes) + " SELECT paper_id FROM research_group_0 " + joins
+            ).columns(paper_id=Integer)
+            query = scoped.filter(Paper.id.in_(candidate_sql)).params(**params)
+    else:
+        query = scoped.filter(search_predicate(q, match_expr, exact_chinese=exact_chinese))
+        if match_expr is not None:
+            query = query.params(match_q=match_expr)
     candidates = query
     score = literal(0.0).label('score')
-    if match_expr is None:
+    if match_expr is None and not (research and research_groups):
         order = (Paper.id.desc(),) if sort == 'relevance' else PAPER_SORTS[sort]
     elif sort != 'relevance':
         order = PAPER_SORTS[sort]
+    elif research and research_groups:
+        if match_expr is not None:
+            hits = text('''SELECT rowid AS paper_id, bm25(papers_fts, 8.0, 1.0) AS score
+                FROM papers_fts WHERE papers_fts MATCH :match_q''')\
+                .columns(paper_id=Integer, score=Float).subquery('hits')
+            if fast_research_english_only:
+                query = scoped.join(hits, hits.c.paper_id == Paper.id).params(match_q=match_expr)
+            else:
+                query = query.outerjoin(hits, hits.c.paper_id == Paper.id).params(match_q=match_expr)
+        else:
+            hits = text('''SELECT rowid AS paper_id, bm25(paper_localized_fts) AS score
+                FROM paper_localized_fts WHERE paper_localized_fts MATCH :localized_q''')\
+                .columns(paper_id=Integer, score=Float).subquery('hits')
+            localized_match = " AND ".join(group["localized"] for group in research_groups)
+            query = query.outerjoin(hits, hits.c.paper_id == Paper.id).params(localized_q=localized_match)
+        score = func.coalesce(hits.c.score, 0.0).label('score')
+        order = (score.asc(), Paper.id.desc())
+        if match_expr and all(group['english'] for group in research_groups):
+            title_hits = text('SELECT rowid FROM papers_fts WHERE papers_fts MATCH :title_terms').columns(rowid=Integer)
+            order = (Paper.id.in_(title_hits).desc(), *order)
+            query = query.params(title_terms='title : (' + match_expr + ')')
     else:
         exact_title = normalize_title(q)
         # Read each postings list once. MIN skips the NULL placeholders for
@@ -196,12 +338,44 @@ def _search_published(
                 'items':[{**paper_card(p, directions, authors), 'score':0.0} for p in papers],
                 'match_mode':'topic', 'query_expansions':[], 'effective_sort':actual_sort,
                 'query_topic':{'code':selected_topic.code, 'name':selected_topic.name}}
+    chinese = bool(_CJK_RE.search(q))
     exact_title = normalize_title(q)
-    extended = len(q) > 300 or len(_TOKEN_RE.findall(exact_title)) > 24 or bool(_CJK_RE.search(q))
-    # Query validity must not change when a year/venue filter excludes a known
-    # title. Keep the public A/B scope, matching the static reader's title map.
-    exists = bool(extended and len(q) <= MAX_TITLE_QUERY and paper_query(db, PaperFilters())
-                  .filter(Paper.title_norm == exact_title).first())
+    extended = len(q) > 300 or len(_TOKEN_RE.findall(exact_title)) > 24 or chinese
+    exists = False
+    # A known Chinese title bypasses concept and bigram limits even if the
+    # current venue/year filter excludes it. Explicit exact needs no preflight.
+    if extended and match != 'exact' and len(q) <= MAX_TITLE_QUERY:
+        predicate = _localized_exact_predicate(q) if chinese else Paper.title_norm == exact_title
+        exists = paper_query(db, PaperFilters()).with_entities(Paper.id).filter(predicate).first() is not None
+    if chinese and (match == 'exact' or (match == 'auto' and exists)):
+        match = 'exact'
+    elif chinese and len(q) <= 300:
+        try:
+            research = resolve_research_query(q, match)
+            # Explicit keyword/fuzzy modes use literal Chinese bigrams, without
+            # expanding research aliases or applying English spelling edits.
+            groups = research['groups'] if research else literal_research_groups(q)
+            research_match = compile_research_match(groups)
+        except ValueError as error:
+            raise bad_request(str(error)) from error
+        total, ids, scores = _search_page(
+            db, filters, q, research_match['english'], sort, page, size,
+            research=True, research_groups=research_match['groups']
+        )
+        papers = db.query(Paper).filter(Paper.id.in_(ids)).all() if ids else []
+        by_id = {paper.id: paper for paper in papers}
+        dirs, authors = directions_for(db, ids), authors_for(db, ids)
+        return {
+            'total': total, 'page': page, 'size': size,
+            'items': [{**paper_card(by_id[pid], dirs, authors), 'score': round(scores[pid] or 0.0, 4)}
+                      for pid in ids if pid in by_id],
+            'match_mode': 'research' if research else match,
+            'query_expansions': [],
+            **({'query_concepts': research['concepts'], 'query_rewrite': research['rewrite'],
+                'query_unresolved': research['unresolved']} if research else {}),
+        }
+    elif chinese and len(q) <= MAX_TITLE_QUERY:
+        raise bad_request('中文关键词最多 300 字符，更长输入请选择完整标题')
     match_expr = _build_match_expr(q, exact_title=exists or match == 'exact')
     if match == 'exact':
         match_expr = None
@@ -209,7 +383,8 @@ def _search_published(
     expansions = []
     total, ids, scores = 0, [], {}
     if match != 'fuzzy' or match_expr is None:
-        total, ids, scores = _search_page(db, filters, q, match_expr, sort, page, size)
+        total, ids, scores = _search_page(db, filters, q, match_expr, sort, page, size,
+                                          exact_chinese=bool(_CJK_RE.search(q)))
     if match_expr is not None and (match == 'fuzzy' or (match == 'auto' and total == 0)):
         vocabulary = title_vocabulary(db)
         tokens = list(dict.fromkeys(stemmer(token) for token in _TOKEN_RE.findall(exact_title)))

@@ -1,0 +1,236 @@
+{
+  "version": 1,
+  "policy": "本文件针对 Upper Limb 误译为“上林布”的 23 条 CCF 确认论文；按完整英文题目与可用摘要重译为“上肢康复”等专业语境，不只做词面替换。其余机译仍待审校。",
+  "entries": [
+    {
+      "paper_id": 190094,
+      "title": "Multimode Assist-As-Needed Adaptive Control for Upper Limb Rehabilitation Exoskeleton",
+      "year": 2026,
+      "venue": "IEEE Transactions on Human-Machine Systems",
+      "official_url": "https://doi.org/10.1109/thms.2026.3664850",
+      "title_zh": "面向上肢康复外骨骼的多模式按需辅助自适应控制",
+      "translation_note": "人工质检修订：完整重译题目，统一 Upper Limb 为上肢；结合可用摘要校正康复和控制术语，保留 MR-BCI、AAN 等成熟缩写。",
+      "source_url": "https://doi.org/10.1109/thms.2026.3664850"
+    },
+    {
+      "paper_id": 190182,
+      "title": "An Assist-As-Needed Controller for Upper Limb Rehabilitation Based on Spatio-Temporal Stiffness Identification",
+      "year": 2026,
+      "venue": "IEEE Transactions on Human-Machine Systems",
+      "official_url": "https://doi.org/10.1109/thms.2026.3723861",
+      "title_zh": "基于时空刚度识别的上肢康复按需辅助控制器",
+      "translation_note": "人工质检修订：完整重译题目，统一 Upper Limb 为上肢；结合可用摘要校正康复和控制术语，保留 MR-BCI、AAN 等成熟缩写。 数据库无摘要，本条按英文题名翻译。",
+      "source_url": "https://doi.org/10.1109/thms.2026.3723861"
+    },
+    {
+      "paper_id": 195711,
+      "title": "Ergonomic Design of Human–Machine Interaction Panel Layout Based on Muscle Activation Intensity of Upper Limb",
+      "year": 2026,
+      "venue": "IJHCI",
+      "official_url": "https://doi.org/10.1080/10447318.2025.2551047",
+      "title_zh": "基于上肢肌肉激活强度的人机交互面板布局人体工学设计",
+      "translation_note": "人工质检修订：完整重译题目，统一 Upper Limb 为上肢；结合可用摘要校正康复和控制术语，保留 MR-BCI、AAN 等成熟缩写。",
+      "source_url": "https://doi.org/10.1080/10447318.2025.2551047"
+    },
+    {
+      "paper_id": 195860,
+      "title": "A Preliminary Study Comparing Brain Cortex Activation and Functional Connectivity in Elderly Upper Limb Rehabilitation: Physical vs. Virtual Interaction Devices",
+      "year": 2026,
+      "venue": "IJHCI",
+      "official_url": "https://doi.org/10.1080/10447318.2025.2575894",
+      "title_zh": "老年人上肢康复中物理与虚拟交互设备的脑皮层激活和功能连接比较：一项初步研究",
+      "translation_note": "人工质检修订：完整重译题目，统一 Upper Limb 为上肢；结合可用摘要校正康复和控制术语，保留 MR-BCI、AAN 等成熟缩写。",
+      "source_url": "https://doi.org/10.1080/10447318.2025.2575894"
+    },
+    {
+      "paper_id": 232165,
+      "title": "Motion Intention Decoding and Training Effect Evaluation in Robot-assisted Upper Limb Rehabilitation Based on MR-BCI",
+      "year": 2026,
+      "venue": "TAP",
+      "official_url": "https://doi.org/10.1145/3799698",
+      "title_zh": "基于 MR-BCI 的机器人辅助上肢康复动作意图解码与训练效果评估",
+      "translation_note": "人工质检修订：完整重译题目，统一 Upper Limb 为上肢；结合可用摘要校正康复和控制术语，保留 MR-BCI、AAN 等成熟缩写。",
+      "source_url": "https://doi.org/10.1145/3799698"
+    },
+    {
+      "paper_id": 126220,
+      "title": "Gaze and Go: Harnessing Visual Attention Valence in Upper-Limb Robotic Rehabilitation With Tailored Gamification and Eye Tracking for Neuroplasticity",
+      "year": 2025,
+      "venue": "ICRA",
+      "official_url": "https://doi.org/10.1109/icra55743.2025.11127634",
+      "title_zh": "Gaze and Go：结合定制游戏化与眼动追踪，利用视觉注意效价促进上肢机器人康复中的神经可塑性",
+      "translation_note": "人工质检修订：完整重译题目，统一 Upper Limb 为上肢；结合可用摘要校正康复和控制术语，保留 MR-BCI、AAN 等成熟缩写。 数据库无摘要，本条按英文题名翻译。",
+      "source_url": "https://doi.org/10.1109/icra55743.2025.11127634"
+    },
+    {
+      "paper_id": 154734,
+      "title": "Focus-Driven Augmented Feedback: Enhancing Focus and Maintaining Engagement in Upper Limb Virtual Reality Rehabilitation",
+      "year": 2025,
+      "venue": "TVCG",
+      "official_url": "https://doi.org/10.1109/tvcg.2025.3549543",
+      "title_zh": "聚焦式增强反馈：提升专注度并保持上肢虚拟现实康复参与度",
+      "translation_note": "人工质检修订：完整重译题目，统一 Upper Limb 为上肢；结合可用摘要校正康复和控制术语，保留 MR-BCI、AAN 等成熟缩写。",
+      "source_url": "https://doi.org/10.1109/tvcg.2025.3549543"
+    },
+    {
+      "paper_id": 155042,
+      "title": "ZonAware: Identifying Zoning Out and Increasing Engagement in Upper Limb Virtual Reality Rehabilitation",
+      "year": 2025,
+      "venue": "TVCG",
+      "official_url": "https://doi.org/10.1109/tvcg.2025.3616818",
+      "title_zh": "ZonAware：识别走神并提升上肢虚拟现实康复参与度",
+      "translation_note": "人工质检修订：完整重译题目，统一 Upper Limb 为上肢；结合可用摘要校正康复和控制术语，保留 MR-BCI、AAN 等成熟缩写。",
+      "source_url": "https://doi.org/10.1109/tvcg.2025.3616818"
+    },
+    {
+      "paper_id": 189984,
+      "title": "Fine-Grained Assessment of Upper-Limb Bradykinesia Through Multimodal Feature Enhancement and Deep Learning",
+      "year": 2025,
+      "venue": "IEEE Transactions on Human-Machine Systems",
+      "official_url": "https://doi.org/10.1109/thms.2025.3570704",
+      "title_zh": "通过多模态特征增强与深度学习精细评估上肢运动迟缓",
+      "translation_note": "人工质检修订：完整重译题目，统一 Upper Limb 为上肢；结合可用摘要校正康复和控制术语，保留 MR-BCI、AAN 等成熟缩写。",
+      "source_url": "https://doi.org/10.1109/thms.2025.3570704"
+    },
+    {
+      "paper_id": 233835,
+      "title": "Nonlinear Observer-Based Sliding Mode Control for Robot-Aided Bilateral Human-Compliant Rehabilitation Training of Upper Limb",
+      "year": 2025,
+      "venue": "TASAE",
+      "official_url": "https://doi.org/10.1109/tase.2024.3499329",
+      "title_zh": "面向机器人辅助的上肢双侧柔顺康复训练的非线性观测器滑模控制",
+      "translation_note": "人工质检修订：完整重译题目，统一 Upper Limb 为上肢；结合可用摘要校正康复和控制术语，保留 MR-BCI、AAN 等成熟缩写。",
+      "source_url": "https://doi.org/10.1109/tase.2024.3499329"
+    },
+    {
+      "paper_id": 234019,
+      "title": "Influence of Visual-Inertial Sensor-to-Segment Calibration on Upper Limb Joint Angles Estimation From Multiple Inverse Kinematics Methods",
+      "year": 2025,
+      "venue": "TASAE",
+      "official_url": "https://doi.org/10.1109/tase.2025.3535857",
+      "title_zh": "视觉惯性传感器到肢段的标定对多种逆运动学方法估计上肢关节角度的影响",
+      "translation_note": "人工质检修订：完整重译题目，统一 Upper Limb 为上肢；结合可用摘要校正康复和控制术语，保留 MR-BCI、AAN 等成熟缩写。",
+      "source_url": "https://doi.org/10.1109/tase.2025.3535857"
+    },
+    {
+      "paper_id": 368766,
+      "title": "Toward Designing Motor Imagery-driven Hand Redirection in Virtual Reality for Upper Limb Rehabilitation",
+      "year": 2025,
+      "venue": "UbiComp",
+      "official_url": "https://doi.org/10.1145/3770642",
+      "title_zh": "面向上肢康复的虚拟现实运动想象驱动手部重定向设计",
+      "translation_note": "人工质检修订：完整重译题目，统一 Upper Limb 为上肢；结合可用摘要校正康复和控制术语，保留 MR-BCI、AAN 等成熟缩写。",
+      "source_url": "https://doi.org/10.1145/3770642"
+    },
+    {
+      "paper_id": 124415,
+      "title": "Design and Evaluation of a Reconfigurable 7-DOF Upper Limb Rehabilitation Exoskeleton with Gravity Compensation",
+      "year": 2024,
+      "venue": "ICRA",
+      "official_url": "https://doi.org/10.1109/icra57147.2024.10610011",
+      "title_zh": "带重力补偿的可重构七自由度上肢康复外骨骼设计与评估",
+      "translation_note": "人工质检修订：完整重译题目，统一 Upper Limb 为上肢；结合可用摘要校正康复和控制术语，保留 MR-BCI、AAN 等成熟缩写。 数据库无摘要，本条按英文题名翻译。",
+      "source_url": "https://doi.org/10.1109/icra57147.2024.10610011"
+    },
+    {
+      "paper_id": 153755,
+      "title": "Synthesize Personalized Training for Robot-Assisted Upper Limb Rehabilitation With Diversity Enhancement",
+      "year": 2024,
+      "venue": "TVCG",
+      "official_url": "https://doi.org/10.1109/tvcg.2023.3308940",
+      "title_zh": "通过增强多样性为机器人辅助上肢康复合成个性化训练",
+      "translation_note": "人工质检修订：完整重译题目，统一 Upper Limb 为上肢；结合可用摘要校正康复和控制术语，保留 MR-BCI、AAN 等成熟缩写。 数据库无摘要，本条按英文题名翻译。",
+      "source_url": "https://doi.org/10.1109/tvcg.2023.3308940"
+    },
+    {
+      "paper_id": 154098,
+      "title": "Virtual Reality Self Co-Embodiment: An Alternative to Mirror Therapy for Post-Stroke Upper Limb Rehabilitation",
+      "year": 2024,
+      "venue": "TVCG",
+      "official_url": "https://doi.org/10.1109/tvcg.2024.3372035",
+      "title_zh": "虚拟现实自我共同具身：卒中后上肢康复中镜像疗法的替代方案",
+      "translation_note": "人工质检修订：完整重译题目，统一 Upper Limb 为上肢；结合可用摘要校正康复和控制术语，保留 MR-BCI、AAN 等成熟缩写。 数据库无摘要，本条按英文题名翻译。",
+      "source_url": "https://doi.org/10.1109/tvcg.2024.3372035"
+    },
+    {
+      "paper_id": 154379,
+      "title": "TouchMark : Partial Tactile Feedback Design for Upper Limb Rehabilitation in Virtual Reality",
+      "year": 2024,
+      "venue": "TVCG",
+      "official_url": "https://doi.org/10.1109/tvcg.2024.3456173",
+      "title_zh": "TouchMark：虚拟现实上肢康复的局部触觉反馈设计",
+      "translation_note": "人工质检修订：完整重译题目，统一 Upper Limb 为上肢；结合可用摘要校正康复和控制术语，保留 MR-BCI、AAN 等成熟缩写。 数据库无摘要，本条按英文题名翻译。",
+      "source_url": "https://doi.org/10.1109/tvcg.2024.3456173"
+    },
+    {
+      "paper_id": 185649,
+      "title": "To Reach the Unreachable: Exploring the Potential of VR Hand Redirection for Upper Limb Rehabilitation",
+      "year": 2024,
+      "venue": "CHI",
+      "official_url": "https://doi.org/10.1145/3613904.3642912",
+      "title_zh": "触及不可及之处：探索 VR 手部重定向在上肢康复中的潜力",
+      "translation_note": "人工质检修订：完整重译题目，统一 Upper Limb 为上肢；结合可用摘要校正康复和控制术语，保留 MR-BCI、AAN 等成熟缩写。 数据库无摘要，本条按英文题名翻译。",
+      "source_url": "https://doi.org/10.1145/3613904.3642912"
+    },
+    {
+      "paper_id": 192715,
+      "title": "Bimanual Asymmetric Coordination in a Three-Dimensional Zooming Task Based on Leap Motion: Implications for Upper Limb Rehabilitation",
+      "year": 2024,
+      "venue": "IJHCI",
+      "official_url": "https://doi.org/10.1080/10447318.2023.2242728",
+      "title_zh": "基于 Leap Motion 的三维缩放任务中的双手非对称协调：对上肢康复的启示",
+      "translation_note": "人工质检修订：完整重译题目，统一 Upper Limb 为上肢；结合可用摘要校正康复和控制术语，保留 MR-BCI、AAN 等成熟缩写。 数据库无摘要，本条按英文题名翻译。",
+      "source_url": "https://doi.org/10.1080/10447318.2023.2242728"
+    },
+    {
+      "paper_id": 193231,
+      "title": "Tangible and Mid-Air Interactions in Hand-Held Augmented Reality for Upper Limb Rehabilitation: An Evaluation of User Experience and Motor Performance",
+      "year": 2024,
+      "venue": "IJHCI",
+      "official_url": "https://doi.org/10.1080/10447318.2024.2342089",
+      "title_zh": "手持式增强现实上肢康复中的有形与空中交互：用户体验和运动表现评估",
+      "translation_note": "人工质检修订：完整重译题目，统一 Upper Limb 为上肢；结合可用摘要校正康复和控制术语，保留 MR-BCI、AAN 等成熟缩写。 数据库无摘要，本条按英文题名翻译。",
+      "source_url": "https://doi.org/10.1080/10447318.2024.2342089"
+    },
+    {
+      "paper_id": 232433,
+      "title": "Multi-Sensor Fusion-Based Mirror Adaptive Assist-as-Needed Control Strategy of a Soft Exoskeleton for Upper Limb Rehabilitation",
+      "year": 2024,
+      "venue": "TASAE",
+      "official_url": "https://doi.org/10.1109/tase.2022.3225727",
+      "title_zh": "基于多传感器融合的镜像自适应按需辅助软体外骨骼控制策略，用于上肢康复",
+      "translation_note": "人工质检修订：完整重译题目，统一 Upper Limb 为上肢；结合可用摘要校正康复和控制术语，保留 MR-BCI、AAN 等成熟缩写。 数据库无摘要，本条按英文题名翻译。",
+      "source_url": "https://doi.org/10.1109/tase.2022.3225727"
+    },
+    {
+      "paper_id": 233004,
+      "title": "Uncertainty Compensated High-Order Adaptive Iteration Learning Control for Robot-Assisted Upper Limb Rehabilitation",
+      "year": 2024,
+      "venue": "TASAE",
+      "official_url": "https://doi.org/10.1109/tase.2023.3335401",
+      "title_zh": "机器人辅助上肢康复中带不确定性补偿的高阶自适应迭代学习控制",
+      "translation_note": "人工质检修订：完整重译题目，统一 Upper Limb 为上肢；结合可用摘要校正康复和控制术语，保留 MR-BCI、AAN 等成熟缩写。 数据库无摘要，本条按英文题名翻译。",
+      "source_url": "https://doi.org/10.1109/tase.2023.3335401"
+    },
+    {
+      "paper_id": 328971,
+      "title": "A Cable-Driven Upper Limb Rehabilitation Robot With Muscle-Synergy-Based Myoelectric Controller",
+      "year": 2024,
+      "venue": "TR",
+      "official_url": "https://doi.org/10.1109/tro.2024.3411849",
+      "title_zh": "一种肌肉协同驱动肌电控制器的绳驱上肢康复机器人",
+      "translation_note": "人工质检修订：完整重译题目，统一 Upper Limb 为上肢；结合可用摘要校正康复和控制术语，保留 MR-BCI、AAN 等成熟缩写。 数据库无摘要，本条按英文题名翻译。",
+      "source_url": "https://doi.org/10.1109/tro.2024.3411849"
+    },
+    {
+      "paper_id": 328710,
+      "title": "Human–Robot Interaction Evaluation-Based AAN Control for Upper Limb Rehabilitation Robots Driven by Series Elastic Actuators",
+      "year": 2023,
+      "venue": "TR",
+      "official_url": "https://doi.org/10.1109/tro.2023.3286073",
+      "title_zh": "基于人机交互评估的按需辅助控制，用于串联弹性致动器驱动的上肢康复机器人",
+      "translation_note": "人工质检修订：完整重译题目，统一 Upper Limb 为上肢；结合可用摘要校正康复和控制术语，保留 MR-BCI、AAN 等成熟缩写。 数据库无摘要，本条按英文题名翻译。",
+      "source_url": "https://doi.org/10.1109/tro.2023.3286073"
+    }
+  ]
+}

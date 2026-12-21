@@ -1,5 +1,6 @@
 """Public snapshots contain only reader metadata and switch versions atomically."""
 import hashlib
+import gzip
 import json
 from datetime import datetime, timezone
 
@@ -12,7 +13,10 @@ def load_snapshot(directory, manifest):
     catalog = json.loads((directory / manifest["catalog"]["path"]).read_text(encoding="utf-8"))
     papers = []
     for chunk in manifest["chunks"]:
-        papers.extend(json.loads((directory / chunk["path"]).read_text(encoding="utf-8")))
+        content = (directory / chunk["path"]).read_bytes()
+        if chunk["path"].endswith(".gz"):
+            content = gzip.decompress(content)
+        papers.extend(json.loads(content))
     return catalog, papers
 
 
@@ -20,6 +24,7 @@ def test_export_matches_public_scope_and_preserves_complete_details(session_fact
     from app.services.snapshot import export_snapshot, validate_snapshot
 
     paper = db.get(Paper, 11)
+    paper.title_zh = "保留 KV Cache 术语的中文译名"
     paper.note = "PRIVATE-RESEARCH-NOTE"
     paper.pdf_path = "private/archive.pdf"
     db.add(CrawlLog(
@@ -40,6 +45,7 @@ def test_export_matches_public_scope_and_preserves_complete_details(session_fact
     assert any(venue["abbr"] == "BJ" and not venue["active"] for venue in catalog["venues"])
     assert catalog["last_crawl"]["status"] == "partial"
     first = papers[0]
+    assert first["title_zh"] == "保留 KV Cache 术语的中文译名"
     assert first["abstract"] == "x" * 500
     assert len(first["abstract_preview"]) == 360
     assert [author["name"] for author in first["authors"]] == ["First", "Second", "Third", "Fourth"]
@@ -59,7 +65,7 @@ def test_export_includes_nine_verified_overview_scopes(session_factory, db, api_
 
     manifest = export_snapshot(session_factory, tmp_path, generated_at=api_catalog["now"])
     catalog, papers = load_snapshot(tmp_path, manifest)
-    assert catalog["overview"]["version"] == 3
+    assert catalog["overview"]["version"] == 4
     assert "venue_topics" in catalog["overview"]
     assert all(set(v) == {"abbr", "paper_count", "years"} for scope in catalog["overview"]["scopes"] for v in scope["dashboard"]["venues"])
     scopes = catalog["overview"]["scopes"]
@@ -202,8 +208,25 @@ def test_export_uses_content_hashes(session_factory, sample_paper, tmp_path):
     manifest = export_snapshot(session_factory, tmp_path)
     for entry in [manifest["catalog"], *manifest["chunks"]]:
         content = (tmp_path / entry["path"]).read_bytes()
+        if entry is not manifest["catalog"] and entry["path"].endswith('.gz'):
+            content = gzip.decompress(content)
         assert hashlib.sha256(content).hexdigest() == entry["sha256"]
         assert entry["sha256"] in entry["path"]
+
+
+def test_reexport_accepts_a_different_valid_gzip_representation(session_factory, sample_paper, tmp_path):
+    from app.services.snapshot import export_snapshot
+
+    manifest = export_snapshot(session_factory, tmp_path)
+    entry = manifest["chunks"][0]
+    path = tmp_path / entry["path"]
+    raw = gzip.decompress(path.read_bytes())
+    # The content-addressed name identifies the uncompressed JSON. Gzip
+    # headers vary across runtimes, so a valid alternate representation must
+    # not be mistaken for corrupt snapshot content during a repeated export.
+    path.write_bytes(gzip.compress(raw, mtime=1))
+
+    assert export_snapshot(session_factory, tmp_path) == manifest
 
 
 def test_snapshot_rejects_non_finite_values_and_duplicate_ids(session_factory, sample_paper, tmp_path):
@@ -211,14 +234,15 @@ def test_snapshot_rejects_non_finite_values_and_duplicate_ids(session_factory, s
 
     manifest = export_snapshot(session_factory, tmp_path)
     entry = manifest["chunks"][0]
-    papers = json.loads((tmp_path / entry["path"]).read_text(encoding="utf-8"))
+    chunk_content = (tmp_path / entry["path"]).read_bytes()
+    papers = json.loads(gzip.decompress(chunk_content) if entry["path"].endswith('.gz') else chunk_content)
     papers.append(papers[0])
     content = json.dumps(papers).encode()
     sha = hashlib.sha256(content).hexdigest()
-    entry.update(path=f"papers-{sha}.json", sha256=sha, count=2)
+    entry.update(path=f"papers-{sha}.json.gz", sha256=sha, count=2)
     manifest["paper_count"] = 2
     manifest["revision"] = manifest_revision(manifest)
-    (tmp_path / entry["path"]).write_bytes(content)
+    (tmp_path / entry["path"]).write_bytes(gzip.compress(content, mtime=0))
     (tmp_path / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     with pytest.raises(ValueError, match="duplicate"):
         validate_snapshot(tmp_path)

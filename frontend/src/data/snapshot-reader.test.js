@@ -12,8 +12,18 @@ import { createLazyReader } from "./snapshot-reader.js";
 import { unpackDescriptor } from "./compact-index.js";
 
 const fixture = snapshotFixture();
+const longChineseTitle = '甲乙丙丁戊己庚辛壬癸子丑寅卯辰巳午未申酉戌亥天地玄黄宇宙洪荒';
+const veryLongChineseTitle = longChineseTitle + '天地玄黄宇宙洪荒'.repeat(40);
 fixture.papers.push({ ...fixture.papers[0], id: 57, title: "Unicode α and 𝔹 mathematics " + "retrieval ".repeat(35) });
+fixture.papers[fixture.papers.length - 1].title_zh = longChineseTitle;
 fixture.papers.push({ ...fixture.papers[1], id: 69, title: "Other mode", abstract: "Onlyabstract matching retrieval" });
+fixture.papers[1].title_zh = '模型缓存';
+fixture.papers.find(paper => paper.id === 69).title_zh = '模型缓存压缩';
+fixture.papers.find(paper => paper.id === 35).title_zh = veryLongChineseTitle;
+fixture.papers.push({ ...fixture.papers[0], id: 91,
+  title: "Efficient LLM inference with KV Cache compression",
+  title_zh: "LLM 推理方向上的 KV Cache 内存优化",
+  abstract: "Large language model serving improves memory efficiency and inference." });
 fixture.papers[0].abstract += " FlashAttention-2";
 fixture.papers[1].abstract += " FlashAttention2";
 fixture.papers[0].abstract += " token6881"; // Shares the three-digit SHA-256 bucket of "model".
@@ -98,6 +108,75 @@ it("resolves Chinese topics consistently without loading text postings in the pa
   }
 });
 
+it("matches bilingual research concepts across Chinese titles and English abstracts", async () => {
+  const full = createSnapshotEngine(fixture);
+  for (const current of [reader(), pagedReader()]) {
+    const query = { q: "LLM 推理方向上的 KV Cache 内存优化方向", size: 100 };
+    const result = await current.reader.call("search", query);
+    const expected = full.search(query);
+    expect(result.match_mode).toBe("research");
+    expect(result.query_concepts.map(row => row.id)).toEqual(expect.arrayContaining([
+      "large_language_models", "inference", "kv_cache", "memory_optimization",
+    ]));
+    expect(result.items.map(row => row.id)).toEqual(expected.items.map(row => row.id));
+    expect(result.items.map(row => row.id)).toContain(91);
+
+    const exact = await current.reader.call("search", { q: "LLM 推理方向上的 KV Cache 内存优化", match: "exact" });
+    expect(exact.items.map(row => row.id)).toEqual([91]);
+  }
+});
+
+it('keeps long exact Chinese titles in auto/exact while bounding explicit literal bigrams', async () => {
+  const full = createSnapshotEngine(fixture);
+  const overflow = '甲乙丙丁戊己庚辛壬癸子丑寅卯辰巳午未申酉戌亥天地玄黄宇宙洪荒乾坤日月盈昃';
+  expect(longChineseTitle.length).toBeGreaterThan(12);
+  for (const current of [reader(), pagedReader()]) {
+    for (const [q, id] of [[longChineseTitle, 57], [veryLongChineseTitle, 35]]) {
+      for (const match of ['exact', 'auto']) {
+        const params = { q, match };
+        const result = await current.reader.call('search', params);
+        expect(result.items.map(row => row.id)).toContain(id);
+        expect(result.items.find(row => row.id === id)?.title_zh).toBe(q);
+        expect(result.items.map(row => row.id)).toEqual(full.search(params).items.map(row => row.id));
+      }
+    }
+    for (const match of ['keywords', 'fuzzy']) {
+      for (const q of [longChineseTitle, overflow]) {
+        const params = { q, match };
+        await expect(current.reader.call('search', params)).rejects.toThrow(
+          '研究方向过多，请缩短查询（最多 12 个检索条件、48 个同义词）',
+        );
+        expect(() => full.search(params)).toThrow(
+          '研究方向过多，请缩短查询（最多 12 个检索条件、48 个同义词）',
+        );
+      }
+      await expect(current.reader.call('search', { q: veryLongChineseTitle, match })).rejects.toThrow(
+        '中文关键词最多 300 字符；更长输入请选择完整标题',
+      );
+      expect(() => full.search({ q: veryLongChineseTitle, match })).toThrow(
+        '中文关键词最多 300 字符；更长输入请选择完整标题',
+      );
+    }
+  }
+});
+
+it('keeps explicit modes literal for a short complete Chinese title', async () => {
+  const full = createSnapshotEngine(fixture);
+  for (const current of [reader(), pagedReader()]) {
+    const automatic = await current.reader.call('search', { q: '模型缓存' });
+    expect(automatic.match_mode).toBe('exact');
+    expect(automatic.items.map(row => row.id)).toEqual([23]);
+    for (const match of ['keywords', 'fuzzy']) {
+      const params = { q: '模型缓存', match };
+      const actual = await current.reader.call('search', params);
+      const expected = full.search(params);
+      expect(actual.match_mode).toBe(match);
+      expect(actual.items.map(row => row.id)).toEqual([23, 69]);
+      expect(actual.items.map(row => row.id)).toEqual(expected.items.map(row => row.id));
+    }
+  }
+});
+
 it("matches the full engine for AND, stemming, abstract, exact title, filters and pagination without details", async () => {
   const current = reader();
   const full = createSnapshotEngine(fixture);
@@ -121,6 +200,16 @@ it("fetches a single exact detail chunk only when opening a paper", async () => 
   expect(detail.abstract).toBe(fixture.papers[1].abstract);
   expect(current.download).toHaveBeenCalledTimes(1);
   expect(current.download.mock.calls[0][0]).toMatch(/^compressed-/);
+});
+
+it("keeps reviewed Chinese titles in indexed result cards and lazily loaded details", async () => {
+  for (const create of [reader, pagedReader]) {
+    const current = create();
+    const matches = await current.reader.call("search", { q: "面向模型的投机解码" });
+    expect(matches.items.find(paper => paper.id === 11)?.title_zh).toBe("面向模型的投机解码");
+    const detail = await current.reader.call("paper", 11);
+    expect(detail.title_zh).toBe("面向模型的投机解码");
+  }
 });
 
 it("rejects unsafe shard paths before any download", () => {
@@ -531,7 +620,7 @@ it('cancels both parallel lookups and does not poison a following search', async
 });
 
 it('does not fetch word shards for exact-only, invalid, or long-title-only queries', async () => {
-  for (const params of [{ q: fixture.papers[3].title }, { q: '中文 model' },
+  for (const params of [{ q: fixture.papers[3].title },
     { q: 'model '.repeat(60) }, { q: fixture.papers[0].title, match: 'exact' }]) {
     const current = pagedReader();
     try { await current.reader.call('search', params); } catch (error) { expect(error.status).toBe(400); }
@@ -546,7 +635,7 @@ it.each([false, true])('validates overlapping ranking ranges without hiding dupl
       const encoded = JSON.parse(gunzipSync(readFileSync(join(directory, descriptor.ranking.parts[0].path))));
       let id = 0;
       const rows = encoded.map(row => { id += row[0]; return [id, ...row.slice(1)]; });
-      descriptor.ranking.parts = (duplicate ? [[0, 1, 2], [2, 4]] : [[0, 2, 4], [1, 3]]).map(indices => {
+      descriptor.ranking.parts = (duplicate ? [[0, 1, 2], [2, 4, 5]] : [[0, 2, 4], [1, 3, 5]]).map(indices => {
         let previous = 0;
         const values = indices.map(index => { const row = rows[index], value = [row[0] - previous, ...row.slice(1)]; previous = row[0]; return value; });
         const sha256 = createHash('sha256').update(JSON.stringify(values)).digest('hex');

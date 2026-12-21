@@ -25,3 +25,16 @@ def test_default_snapshot_chunks_reduce_home_manifest_without_dropping_records(
     result = export_snapshot(session_factory, tmp_path / "snapshot")
     assert result["paper_count"] == 1001
     assert [c["count"] for c in result["chunks"]] == [1000, 1]
+
+
+def test_snapshot_budget_uses_compressed_paper_chunk_size(db, session_factory, sample_paper, tmp_path, monkeypatch):
+    from app.services import snapshot
+
+    sample_paper.abstract = "x" * 2_000_000
+    db.commit()
+    monkeypatch.setattr(snapshot, "MAX_SNAPSHOT_BYTES", 1_000_000)
+
+    manifest = snapshot.export_snapshot(session_factory, tmp_path / "snapshot")
+
+    assert manifest["paper_count"] == 1
+    assert (tmp_path / "snapshot" / manifest["chunks"][0]["path"]).stat().st_size < 1_000_000

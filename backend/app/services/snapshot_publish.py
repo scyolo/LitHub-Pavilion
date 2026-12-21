@@ -10,7 +10,10 @@ from urllib.parse import urlsplit
 import httpx
 
 from app.collectors.http_client import make_client
-from app.services.snapshot import MAX_FILE_BYTES, MAX_SNAPSHOT_BYTES, _json_bytes, _load_entry, validate_snapshot
+from app.services.snapshot import (
+    MAX_FILE_BYTES, MAX_SNAPSHOT_BYTES, _decompress_paper_chunk, _json_bytes,
+    _load_entry, validate_snapshot,
+)
 from app.services.snapshot_reader import (
     reader_entries, read_compressed_asset, decode_compressed_asset,
     decode_reader_descriptor, decode_author_descriptor,
@@ -20,7 +23,7 @@ from app.services.snapshot_descriptor import decode_lookup_descriptor
 _MARKER = b"lithub-public-snapshot-v1\n"
 _REPOSITORY = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}")
 _SHA = re.compile(r"[0-9a-f]{40}")
-_FILE = re.compile(r"(?:catalog|papers)-[0-9a-f]{64}\.json")
+_FILE = re.compile(r"catalog-[0-9a-f]{64}\.json|papers-[0-9a-f]{64}\.json(?:\.gz)?")
 
 
 class SnapshotPublishError(RuntimeError):
@@ -48,7 +51,9 @@ def _referenced_files(manifest):
         if not isinstance(entry, dict) or not isinstance(entry.get("path"), str) or not _FILE.fullmatch(entry["path"]):
             raise SnapshotPublishError("Existing snapshot references an unsafe path")
         prefix = "catalog" if entry is manifest.get("catalog") else "papers"
-        if entry["path"] != f"{prefix}-{entry.get('sha256')}.json":
+        expected = (f"papers-{entry.get('sha256')}.json.gz" if prefix == "papers" and entry["path"].endswith(".json.gz")
+                    else f"{prefix}-{entry.get('sha256')}.json")
+        if entry["path"] != expected:
             raise SnapshotPublishError("Existing snapshot references an invalid digest")
         names.add(entry["path"])
     return names
@@ -58,6 +63,7 @@ def _publication_files(directory):
     try:
         manifest = validate_snapshot(directory)
         names = _referenced_files(manifest)
+        paper_entries = {entry["path"]: entry for entry in manifest["chunks"]}
         catalog, _ = _load_entry(directory, manifest["catalog"], "catalog")
         files = {"manifest.json": _json_bytes(manifest)}
         for name in sorted(names):
@@ -65,7 +71,9 @@ def _publication_files(directory):
             if path.is_symlink() or path.stat().st_size > MAX_FILE_BYTES:
                 raise ValueError("Unsafe snapshot file")
             content = path.read_bytes()
-            if hashlib.sha256(content).hexdigest() not in name:
+            if name in paper_entries and name.endswith(".json.gz"):
+                _decompress_paper_chunk(content, paper_entries[name]["sha256"])
+            elif hashlib.sha256(content).hexdigest() not in name:
                 raise ValueError("Snapshot changed during publication")
             files[name] = content
         for entry in reader_entries(catalog, directory):
@@ -86,18 +94,21 @@ async def _in_thread(function, *args):
         raise
 
 
-async def publish_snapshot(directory: Path, *, repository: str, token: str, branch: str = "site-data", client: httpx.AsyncClient | None = None) -> dict:
+async def publish_snapshot(directory: Path, *, repository: str, token: str, branch: str = "site-data",
+                           client: httpx.AsyncClient | None = None, keep_previous: bool = True) -> dict:
     if not isinstance(repository, str) or not _REPOSITORY.fullmatch(repository) or repository.endswith(("/.", "/..")):
         raise SnapshotPublishError("Invalid GitHub repository; expected owner/repo")
     if branch != "site-data":
         raise SnapshotPublishError("Only the dedicated site-data branch may be published")
     if not isinstance(token, str) or not token or len(token) > 4096 or any(ord(character) < 33 or ord(character) > 126 for character in token):
         raise SnapshotPublishError("A valid GitHub publication credential is required")
+    if type(keep_previous) is not bool:
+        raise SnapshotPublishError("Previous snapshot retention must be a boolean")
     manifest, files = await _in_thread(_publication_files, Path(directory))
     if client is None:
         async with make_client() as owned:
-            return await _publish(owned, repository, token, manifest, files)
-    return await _publish(client, repository, token, manifest, files)
+            return await _publish(owned, repository, token, manifest, files, keep_previous=keep_previous)
+    return await _publish(client, repository, token, manifest, files, keep_previous=keep_previous)
 
 
 def pages_manifest_url(repository: str, site_url: str = "") -> str:
@@ -143,7 +154,7 @@ async def deployed_revision(repository: str, *, site_url: str = "", client: http
         return await check(owned)
 
 
-async def _publish(client, repository, token, manifest, files):
+async def _publish(client, repository, token, manifest, files, *, keep_previous=True):
     base = f"https://api.github.com/repos/{repository}/"
     headers = {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
 
@@ -222,62 +233,64 @@ async def _publish(client, repository, token, manifest, files):
             if old_manifest["sha"] == _git_blob(files["manifest.json"]):
                 await request("POST", "dispatches", {"event_type": "snapshot-updated", "client_payload": {"snapshot_commit": parent, "revision": manifest["revision"]}})
                 return {"state": "dispatched", "commit": parent, "revision": manifest["revision"]}
-            previous_content = await blob(old_manifest["sha"], 1024 * 1024)
-            try:
-                previous = json.loads(previous_content)
-            except (ValueError, UnicodeError):
-                raise SnapshotPublishError("Existing manifest is invalid") from None
-            retained["previous-manifest.json"] = {"path": "previous-manifest.json", "mode": "100644", "type": "blob", "sha": old_manifest["sha"]}
-            for name in _referenced_files(previous):
-                entry = old_files.get(name)
-                if not entry or entry.get("type") != "blob" or entry.get("mode") != "100644":
-                    raise SnapshotPublishError("Existing snapshot references a missing or unsafe file")
-                retained[name] = {"path": name, "mode": "100644", "type": "blob", "sha": entry["sha"]}
-            previous_catalog_entry = previous["catalog"]
-            previous_catalog_raw = await blob(old_files[previous_catalog_entry["path"]]["sha"], MAX_FILE_BYTES)
-            if hashlib.sha256(previous_catalog_raw).hexdigest() != previous_catalog_entry["sha256"]:
-                raise SnapshotPublishError("Previous catalog digest mismatch")
-            try:
-                previous_catalog = json.loads(previous_catalog_raw)
-                descriptor = None
-                author_descriptor = None
-                lookup_descriptors = None
-                if previous_catalog.get("reader", {}).get("version") in (4, 6, 8, 10):
-                    index = previous_catalog["reader"]["index"]
-                    old_index = old_files.get(index["path"])
-                    if not old_index or old_index.get("type") != "blob" or old_index.get("mode") != "100644":
-                        raise ValueError("Missing previous reader descriptor")
-                    compressed = await blob(old_index["sha"], MAX_FILE_BYTES)
-                    descriptor = decode_reader_descriptor(decode_compressed_asset(compressed, index), previous_catalog["reader"])
-                previous_descriptor = descriptor or previous_catalog.get("reader", {})
-                lookup = previous_descriptor.get('search', {}).get('lookup')
-                if lookup is not None:
-                    lookup_descriptors = {}
-                    for prefix, index in lookup['parts'].items():
-                        old_index = old_files.get(index['path'])
-                        if not old_index or old_index.get('type') != 'blob' or old_index.get('mode') != '100644':
-                            raise ValueError('Missing previous search lookup')
-                        compressed = await blob(old_index['sha'], MAX_FILE_BYTES)
-                        lookup_descriptors[prefix] = decode_lookup_descriptor(
-                            decode_compressed_asset(compressed, index), prefix, index, previous_descriptor['paper_count'])
-                authors = previous_descriptor.get("search", {}).get("authors")
-                if authors is not None:
-                    index = authors["index"]
-                    old_index = old_files.get(index["path"])
-                    if not old_index or old_index.get("type") != "blob" or old_index.get("mode") != "100644":
-                        raise ValueError("Missing previous author directory")
-                    compressed = await blob(old_index["sha"], MAX_FILE_BYTES)
-                    author_descriptor = decode_author_descriptor(
-                        decode_compressed_asset(compressed, index), authors, previous_descriptor["paper_count"])
-                previous_reader = reader_entries(previous_catalog, descriptor=descriptor,
-                                                 author_descriptor=author_descriptor, lookup_descriptors=lookup_descriptors)
-            except (ValueError, TypeError, KeyError, AttributeError):
-                raise SnapshotPublishError("Invalid previous reader catalog") from None
-            for asset in previous_reader:
-                entry = old_files.get(asset["path"])
-                if not entry or entry.get("type") != "blob" or entry.get("mode") != "100644":
-                    raise SnapshotPublishError("Previous reader asset is missing or unsafe")
-                retained[asset["path"]] = {"path": asset["path"], "mode": "100644", "type": "blob", "sha": entry["sha"]}
+            if keep_previous:
+                previous_content = await blob(old_manifest["sha"], 1024 * 1024)
+            if keep_previous:
+                try:
+                    previous = json.loads(previous_content)
+                except (ValueError, UnicodeError):
+                    raise SnapshotPublishError("Existing manifest is invalid") from None
+                retained["previous-manifest.json"] = {"path": "previous-manifest.json", "mode": "100644", "type": "blob", "sha": old_manifest["sha"]}
+                for name in _referenced_files(previous):
+                    entry = old_files.get(name)
+                    if not entry or entry.get("type") != "blob" or entry.get("mode") != "100644":
+                        raise SnapshotPublishError("Existing snapshot references a missing or unsafe file")
+                    retained[name] = {"path": name, "mode": "100644", "type": "blob", "sha": entry["sha"]}
+                previous_catalog_entry = previous["catalog"]
+                previous_catalog_raw = await blob(old_files[previous_catalog_entry["path"]]["sha"], MAX_FILE_BYTES)
+                if hashlib.sha256(previous_catalog_raw).hexdigest() != previous_catalog_entry["sha256"]:
+                    raise SnapshotPublishError("Previous catalog digest mismatch")
+                try:
+                    previous_catalog = json.loads(previous_catalog_raw)
+                    descriptor = None
+                    author_descriptor = None
+                    lookup_descriptors = None
+                    if previous_catalog.get("reader", {}).get("version") in (4, 6, 8, 10):
+                        index = previous_catalog["reader"]["index"]
+                        old_index = old_files.get(index["path"])
+                        if not old_index or old_index.get("type") != "blob" or old_index.get("mode") != "100644":
+                            raise ValueError("Missing previous reader descriptor")
+                        compressed = await blob(old_index["sha"], MAX_FILE_BYTES)
+                        descriptor = decode_reader_descriptor(decode_compressed_asset(compressed, index), previous_catalog["reader"])
+                    previous_descriptor = descriptor or previous_catalog.get("reader", {})
+                    lookup = previous_descriptor.get('search', {}).get('lookup')
+                    if lookup is not None:
+                        lookup_descriptors = {}
+                        for prefix, index in lookup['parts'].items():
+                            old_index = old_files.get(index['path'])
+                            if not old_index or old_index.get('type') != 'blob' or old_index.get('mode') != '100644':
+                                raise ValueError('Missing previous search lookup')
+                            compressed = await blob(old_index['sha'], MAX_FILE_BYTES)
+                            lookup_descriptors[prefix] = decode_lookup_descriptor(
+                                decode_compressed_asset(compressed, index), prefix, index, previous_descriptor['paper_count'])
+                    authors = previous_descriptor.get("search", {}).get("authors")
+                    if authors is not None:
+                        index = authors["index"]
+                        old_index = old_files.get(index["path"])
+                        if not old_index or old_index.get("type") != "blob" or old_index.get("mode") != "100644":
+                            raise ValueError("Missing previous author directory")
+                        compressed = await blob(old_index["sha"], MAX_FILE_BYTES)
+                        author_descriptor = decode_author_descriptor(
+                            decode_compressed_asset(compressed, index), authors, previous_descriptor["paper_count"])
+                    previous_reader = reader_entries(previous_catalog, descriptor=descriptor,
+                                                     author_descriptor=author_descriptor, lookup_descriptors=lookup_descriptors)
+                except (ValueError, TypeError, KeyError, AttributeError):
+                    raise SnapshotPublishError("Invalid previous reader catalog") from None
+                for asset in previous_reader:
+                    entry = old_files.get(asset["path"])
+                    if not entry or entry.get("type") != "blob" or entry.get("mode") != "100644":
+                        raise SnapshotPublishError("Previous reader asset is missing or unsafe")
+                    retained[asset["path"]] = {"path": asset["path"], "mode": "100644", "type": "blob", "sha": entry["sha"]}
     total_bytes = sum(map(len, files.values()))
     for name, entry in retained.items():
         if name in files:

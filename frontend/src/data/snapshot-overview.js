@@ -38,7 +38,8 @@ export function createOverview({ manifest, catalog }) {
   if (catalog.last_crawl !== null) keys(catalog.last_crawl, [...logKeys.filter((key) => key !== "task_type"), "failed_units"]);
   if (!Object.hasOwn(catalog, "overview")) return null;
   keys(catalog.overview, ["version", "scopes", ...(catalog.overview.version >= 2 ? ["venue_topics"] : [])]);
-  check([1, 2, 3].includes(catalog.overview.version) && Array.isArray(catalog.overview.scopes) && catalog.overview.scopes.length === 9);
+  check([1, 2, 3, 4].includes(catalog.overview.version) && Array.isArray(catalog.overview.scopes) && catalog.overview.scopes.length === 9);
+  const storedCardKeys = catalog.overview.version >= 4 ? [...cardKeys.slice(0, 2), "title_zh", ...cardKeys.slice(2)] : cardKeys;
   const expectedDashboardKeys = [...dashboardKeys, ...(catalog.overview.version >= 3 ? ["with_direct_link"] : [])];
   const scopes = new Map();
   for (const stored of catalog.overview.scopes) {
@@ -93,12 +94,14 @@ export function createOverview({ manifest, catalog }) {
     check(data.venues.reduce((sum, v) => sum + v.paper_count, 0) === data.total && data.venues.filter((v) => v.paper_count).length === data.venues_with_papers);
     check(Array.isArray(scope.latest) && scope.latest.length === Math.min(5, data.total) && unique(scope.latest.map((p) => p.id)));
     for (const [index, paper] of scope.latest.entries()) {
-      keys(paper, cardKeys);
+      keys(paper, Object.hasOwn(paper, 'title_zh_machine') ? [...storedCardKeys, 'title_zh_machine'] : storedCardKeys);
+      check(paper.title_zh_machine === undefined || typeof paper.title_zh_machine === 'boolean');
       const venue = venues.get(paper.venue);
       check(count(paper.id) && paper.id > 0 && typeof paper.title === "string" && paper.title.trim() && venue && venue.name === paper.venue_name && venue.type === paper.venue_type && ["A", "B"].includes(paper.level));
       check((!scope.level || paper.level === scope.level && venue.level === scope.level) && (!scope.type || paper.venue_type === scope.type));
       check(Number.isInteger(paper.year) && paper.year >= 2000 && paper.year <= 2100 && count(paper.authors_count) && count(paper.citation_count));
       check(paper.abstract_preview === null || typeof paper.abstract_preview === "string");
+      check(catalog.overview.version < 4 || paper.title_zh === null || typeof paper.title_zh === "string" && Boolean(paper.title_zh.trim()));
       check(Array.isArray(paper.authors_preview) && paper.authors_preview.every((name) => typeof name === "string") && paper.authors_preview.length <= 3);
       check(Array.isArray(paper.directions) && unique(paper.directions) && paper.directions.every((code) => directions.has(code)));
       for (const name of ["official_url", "oa_url"]) check(paper[name] === null || typeof paper[name] === "string" && Boolean(safeExternalUrl(paper[name])));

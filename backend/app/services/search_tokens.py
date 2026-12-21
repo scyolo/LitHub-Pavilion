@@ -68,6 +68,37 @@ def normalized_title(value):
     return re.sub(r"[^a-z0-9]+", " ", text.lower()).strip()
 
 
+_CJK_RUN = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\U00020000-\U000323af]+")
+
+
+def localized_tokens(value):
+    """Return the static reader's Porter words and adjacent CJK bigrams."""
+    text = unicodedata.normalize("NFKC", str(value or "")).lower()
+    tokens = [stemmer(token) for token in re.findall(r"[a-z0-9]+", text)]
+    for run in _CJK_RUN.findall(text):
+        chars = list(run)
+        if len(chars) == 1:
+            tokens.append(chars[0])
+        else:
+            tokens.extend(chars[index] + chars[index + 1] for index in range(len(chars) - 1))
+    return list(dict.fromkeys(tokens))
+
+
+def localized_title_key(value):
+    """Match the reader's exact-title key, including CJK-only titles."""
+    value = str(value or "")
+    if _CJK_RUN.search(value):
+        text = unicodedata.normalize("NFKC", value).lower()
+        text = "".join(char if char.isalnum() else " " for char in text)
+        return "zh " + re.sub(r"\s+", " ", text).strip()
+    return normalized_title(value)
+
+
+def localized_search_terms(value):
+    """SQLite trigger callback for the title-only localized FTS index."""
+    return " ".join(localized_tokens(value))
+
+
 def search_terms(paper):
     text = unicodedata.normalize("NFD", paper["title"] + " " + (paper.get("abstract") or ""))
     text = "".join(char for char in text if not unicodedata.category(char).startswith("M")).lower()
@@ -76,4 +107,6 @@ def search_terms(paper):
     frequency = Counter(stemmer(term) if re.fullmatch(r"[a-z0-9]+", term) else term for term in terms)
     for token in re.findall(r"[a-z0-9]+", normalized_title(paper["title"])):
         frequency[stemmer(token)] += 7
+    for token in localized_tokens(paper.get("title_zh")):
+        frequency[token] += 8
     return frequency, len(terms)

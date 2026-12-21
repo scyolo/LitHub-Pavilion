@@ -2,15 +2,21 @@
 import argparse
 import hashlib
 import os
+import re
 import shutil
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
+_CONTENT_ASSET = re.compile(
+    r"(?:catalog-[0-9a-f]{64}\.json|papers-[0-9a-f]{64}\.json(?:\.gz)?|"
+    r"(?:reader|browse|compressed|search|titles|vocabulary|ranking|author|authors|matchrank|cardhint|lookup)-"
+    r"[0-9a-f]{64}\.json\.gz)"
+)
 
 from app.services.snapshot import (
-    MAX_FILE_BYTES, MAX_SNAPSHOT_BYTES, _atomic_write, _json_bytes, _load_entry,
+    MAX_FILE_BYTES, MAX_SNAPSHOT_BYTES, _atomic_write, _decompress_paper_chunk, _json_bytes, _load_entry,
     _read_json, _validate_contents, ensure_snapshot_overview, validate_snapshot,
 )
 
@@ -56,6 +62,8 @@ def prepare_snapshot(source: Path, target: Path, *, expected_revision: str = "",
         content = path.read_bytes()
         if name in compressed:
             read_compressed_asset(source, compressed[name])
+        elif name.startswith("papers-") and name.endswith(".json.gz"):
+            _decompress_paper_chunk(content, digest)
         elif hashlib.sha256(content).hexdigest() != digest:
             raise ValueError("Snapshot asset hash mismatch")
         total += len(content)
@@ -105,10 +113,6 @@ def prepare_snapshot(source: Path, target: Path, *, expected_revision: str = "",
     if source_current != manifest:
         raise ValueError("Source snapshot changed during Pages staging")
     _validate_contents(target, upgraded)
-    if single_version:
-        for path in files:
-            if path.name not in retained_names:
-                (target/path.name).unlink()
     retained = None if single_version else manifest if upgraded != manifest else previous
     if retained is not None:
         _atomic_write(target / "previous-manifest.json", _json_bytes(retained))
@@ -116,6 +120,16 @@ def prepare_snapshot(source: Path, target: Path, *, expected_revision: str = "",
     from app.services.snapshot_bootstrap import write_snapshot_bootstrap
     write_snapshot_bootstrap(target, upgraded)
     _atomic_write(destination, _json_bytes(upgraded))
+    if single_version:
+        # The new manifest is active only after its complete asset set validates.
+        # Prune stale content-addressed files afterwards so a failed upgrade never
+        # removes files referenced by the previous manifest.
+        for path in target.iterdir():
+            if path.name == "previous-manifest.json" or (
+                path.name not in retained_names and _CONTENT_ASSET.fullmatch(path.name)
+            ):
+                if path.is_file() or path.is_symlink():
+                    path.unlink()
     return upgraded
 
 

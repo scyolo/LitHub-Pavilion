@@ -1,0 +1,506 @@
+{
+  "version": 1,
+  "policy": "针对固定随机抽样及近期 LLM/边缘计算方向抽审发现的明确机译误译，依据论文英文原题；仅在数据库摘要存在时同时参考摘要修订。保留模型名、方法名、协议/硬件缩写及成熟专业术语。未取代英文出版原题；少数标题有双关或摘要缺失，已在逐条译法说明标注，仍可人工校订。",
+  "entries": [
+    {
+      "paper_id": 231887,
+      "title": "UVirtio: Enabling Ubiquitous Resource Sharing for RISC-V Industrial Edge Devices",
+      "year": 2026,
+      "venue": "TACO",
+      "official_url": "https://doi.org/10.1145/3841475",
+      "title_zh": "UVirtio：为 RISC-V 工业边缘设备实现普适资源共享",
+      "translation_note": "人工对照英文原题及数据库摘要，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://doi.org/10.1145/3841475"
+    },
+    {
+      "paper_id": 435349,
+      "title": "ZeroRAG: Adaptive Semantic Peer Routing for Decentralized Retrieval-Augmented Generation",
+      "year": 2026,
+      "venue": "Middleware",
+      "official_url": "https://doi.org/10.1145/3801927.3858412",
+      "title_zh": "ZeroRAG：面向去中心化检索增强生成的自适应语义对等路由",
+      "translation_note": "人工对照英文原题及数据库摘要，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://doi.org/10.1145/3801927.3858412"
+    },
+    {
+      "paper_id": 435347,
+      "title": "REDUCING EXCESS IN GENERATION: ENERGY-EFFICIENT OPTIMIZATION FOR LARGE LANGUAGE MODELS",
+      "year": 2026,
+      "venue": "Middleware",
+      "official_url": "https://doi.org/10.1145/3801927.3858410",
+      "title_zh": "减少生成冗余：面向大语言模型的节能优化",
+      "translation_note": "人工对照英文原题；数据库未提供摘要，未据此推断方法细节，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://doi.org/10.1145/3801927.3858410"
+    },
+    {
+      "paper_id": 68904,
+      "title": "FlowCritic: Bridging Value Estimation With Flow Matching in Reinforcement Learning",
+      "year": 2026,
+      "venue": "TPAMI",
+      "official_url": "https://doi.org/10.1109/tpami.2026.3728663",
+      "title_zh": "FlowCritic：将强化学习中的价值估计与流匹配相结合",
+      "translation_note": "人工对照英文原题及数据库摘要，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://doi.org/10.1109/tpami.2026.3728663"
+    },
+    {
+      "paper_id": 6736,
+      "title": "Stereo-Talker: Audio-Driven 3D Human Synthesis With Prior-Guided Mixture-of-Experts",
+      "year": 2026,
+      "venue": "TPAMI",
+      "official_url": "https://doi.org/10.1109/tpami.2025.3596160",
+      "title_zh": "Stereo-Talker：先验引导的混合专家模型驱动的音频三维人体合成",
+      "translation_note": "人工对照英文原题及数据库摘要，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://doi.org/10.1109/tpami.2025.3596160"
+    },
+    {
+      "paper_id": 6600,
+      "title": "NaviNeRF++: Towards Interpretable 3D Reconstruction Via Unsupervised Disentangled Representation Learning",
+      "year": 2026,
+      "venue": "TPAMI",
+      "official_url": "https://doi.org/10.1109/tpami.2025.3601145",
+      "title_zh": "NaviNeRF++：基于无监督解耦表示学习的可解释三维重建",
+      "translation_note": "人工对照英文原题及数据库摘要，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://doi.org/10.1109/tpami.2025.3601145"
+    },
+    {
+      "paper_id": 6319,
+      "title": "Planner3D: LLM-Enhanced Graph Prior Meets 3D Indoor Scene Explicit Regularization",
+      "year": 2026,
+      "venue": "TPAMI",
+      "official_url": "https://doi.org/10.1109/tpami.2025.3602216",
+      "title_zh": "Planner3D：LLM 增强的图先验与三维室内场景显式正则化",
+      "translation_note": "人工对照英文原题及数据库摘要，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://doi.org/10.1109/tpami.2025.3602216"
+    },
+    {
+      "paper_id": 6159,
+      "title": "MotionLLM: Understanding Human Behaviors From Human Motions and Videos",
+      "year": 2026,
+      "venue": "TPAMI",
+      "official_url": "https://doi.org/10.1109/tpami.2025.3627546",
+      "title_zh": "MotionLLM：从人体动作与视频理解人类行为",
+      "translation_note": "人工对照英文原题及数据库摘要，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://doi.org/10.1109/tpami.2025.3627546"
+    },
+    {
+      "paper_id": 312453,
+      "title": "TCSE: Time-aware Causal Disentanglement with Semantic Knowledge Enhancement for Personalized Mobile Application Recommendation",
+      "year": 2026,
+      "venue": "TWEB",
+      "official_url": "https://doi.org/10.1145/3838705",
+      "title_zh": "TCSE：面向个性化移动应用推荐的时间感知因果解耦与语义知识增强",
+      "translation_note": "人工对照英文原题及数据库摘要，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://doi.org/10.1145/3838705"
+    },
+    {
+      "paper_id": 312450,
+      "title": "Prevalent but Fragmented: Understanding the Scattered URL Navigation Interventions in Modern Web Clients",
+      "year": 2026,
+      "venue": "TWEB",
+      "official_url": "https://doi.org/10.1145/3833378",
+      "title_zh": "常见却分散：理解现代 Web 客户端中分散的 URL 导航干预",
+      "translation_note": "人工对照英文原题及数据库摘要，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://doi.org/10.1145/3833378"
+    },
+    {
+      "paper_id": 295853,
+      "title": "EHEIR: Efficient Homomorphic Encrypted Inference via Architectural Redesign",
+      "year": 2026,
+      "venue": "TOIT",
+      "official_url": "https://doi.org/10.1145/3843768",
+      "title_zh": "EHEIR：通过架构重设计实现高效同态加密推理",
+      "translation_note": "人工对照英文原题及数据库摘要，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://doi.org/10.1145/3843768"
+    },
+    {
+      "paper_id": 293989,
+      "title": "OrCA: An Efficient Computing Architecture for Fault-Tolerant Large Language Model Inference via Outlier-Aware Recalculation",
+      "year": 2026,
+      "venue": "TODAES",
+      "official_url": "https://doi.org/10.1145/3801976",
+      "title_zh": "OrCA：通过异常值感知重计算实现容错大语言模型推理架构",
+      "translation_note": "人工对照英文原题及数据库摘要，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://doi.org/10.1145/3801976"
+    },
+    {
+      "paper_id": 293942,
+      "title": "Detecting Hardware Trojans in High-Level Synthesis-Generated RTL using Large Language Models",
+      "year": 2026,
+      "venue": "TODAES",
+      "official_url": "https://doi.org/10.1145/3795509",
+      "title_zh": "利用大语言模型检测高层次综合生成的 RTL 中的硬件木马",
+      "translation_note": "人工对照英文原题及数据库摘要，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://doi.org/10.1145/3795509"
+    },
+    {
+      "paper_id": 293903,
+      "title": "ConfiBench: Automatic Testbench Generation with Confidence-Based Scenario Mask and Testbench Ensemble using LLMs for HDL Design",
+      "year": 2026,
+      "venue": "TODAES",
+      "official_url": "https://doi.org/10.1145/3773087",
+      "title_zh": "ConfiBench：面向 HDL 设计的置信度感知场景掩码与测试平台集成自动生成",
+      "translation_note": "人工对照英文原题及数据库摘要，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://doi.org/10.1145/3773087"
+    },
+    {
+      "paper_id": 293867,
+      "title": "Enhancing Large Language Models for Hardware Verification: A Novel SystemVerilog Assertion Dataset",
+      "year": 2026,
+      "venue": "TODAES",
+      "official_url": "https://doi.org/10.1145/3764934",
+      "title_zh": "增强大语言模型硬件验证能力：新的 SystemVerilog 断言数据集",
+      "translation_note": "人工对照英文原题及数据库摘要，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://doi.org/10.1145/3764934"
+    },
+    {
+      "paper_id": 293968,
+      "title": "cGenEDA: Code-Generation for Electronic Design Optimization",
+      "year": 2026,
+      "venue": "TODAES",
+      "official_url": "https://doi.org/10.1145/3800953",
+      "title_zh": "cGenEDA：用于电子设计优化的代码生成",
+      "translation_note": "人工对照英文原题及数据库摘要，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://doi.org/10.1145/3800953"
+    },
+    {
+      "paper_id": 293970,
+      "title": "SpiceFuzz: LLM-Based Fuzzing for Spice Circuit Simulator Tools Bug Detection",
+      "year": 2026,
+      "venue": "TODAES",
+      "official_url": "https://doi.org/10.1145/3797154",
+      "title_zh": "SpiceFuzz：基于 LLM 的 Spice 电路仿真器模糊测试与缺陷检测",
+      "translation_note": "人工对照英文原题及数据库摘要，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://doi.org/10.1145/3797154"
+    },
+    {
+      "paper_id": 434103,
+      "title": "Dataset Construction for Training LLM to Learn Analog Circuit Knowledge",
+      "year": 2026,
+      "venue": "TODAES",
+      "official_url": "https://doi.org/10.1145/3820661",
+      "title_zh": "构建用于训练 LLM 学习模拟电路知识的数据集",
+      "translation_note": "人工对照英文原题及数据库摘要，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://doi.org/10.1145/3820661"
+    },
+    {
+      "paper_id": 434086,
+      "title": "What Frontier LLMs Can (and Cannot) Optimize in GPU SpMV: A Three-Layer Analysis of Kernel Tuning, Work Mapping, and Storage Formats",
+      "year": 2026,
+      "venue": "TACO",
+      "official_url": "https://doi.org/10.1145/3859492",
+      "title_zh": "前沿 LLM 能在 GPU SpMV 优化中做什么（以及不能做什么）：内核调优、工作映射与存储格式的三层分析",
+      "translation_note": "人工对照英文原题及数据库摘要，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://doi.org/10.1145/3859492"
+    },
+    {
+      "paper_id": 434085,
+      "title": "Cut-Set-Aware DAG Transformation and Online Partitioning for Collaborative DNN Inference in Vehicular Edge Systems",
+      "year": 2026,
+      "venue": "TACO",
+      "official_url": "https://doi.org/10.1145/3844144",
+      "title_zh": "面向车载边缘系统协同 DNN 推理的割集感知 DAG 转换与在线分区",
+      "translation_note": "人工对照英文原题及数据库摘要，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://doi.org/10.1145/3844144"
+    },
+    {
+      "paper_id": 435649,
+      "title": "Efficient and Flexible Large Language Model–Generated Content Detection",
+      "year": 2026,
+      "venue": "INFORMS",
+      "official_url": "https://doi.org/10.1287/ijoc.2024.0877",
+      "title_zh": "大语言模型生成内容的高效灵活检测",
+      "translation_note": "人工对照英文原题及数据库摘要，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://doi.org/10.1287/ijoc.2024.0877"
+    },
+    {
+      "paper_id": 437652,
+      "title": "When User Requests are Ambiguous: The Role of Response Explainability in Shaping User Experience with LLM-Based Smart Home Assistants",
+      "year": 2026,
+      "venue": "IJHCI",
+      "official_url": "https://doi.org/10.1080/10447318.2026.2762654",
+      "title_zh": "当用户请求存在歧义时：响应可解释性对 LLM 智能家居助理用户体验的影响",
+      "translation_note": "人工对照英文原题；数据库未提供摘要，未据此推断方法细节，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://doi.org/10.1080/10447318.2026.2762654"
+    },
+    {
+      "paper_id": 434271,
+      "title": "No Request Left Behind: Tackling Heterogeneity in Long-Context LLM Inference with Medha",
+      "year": 2026,
+      "venue": "SoCC",
+      "official_url": "https://doi.org/10.1145/3815789.3827962",
+      "title_zh": "不让任何请求掉队：借助 Medha 应对长上下文 LLM 推理中的异构性",
+      "translation_note": "人工对照英文原题及数据库摘要，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://doi.org/10.1145/3815789.3827962"
+    },
+    {
+      "paper_id": 434269,
+      "title": "MosaicKV: SLO-Aware KV-Cache Virtualization for Multi-Tenant LLM Serving in the Cloud",
+      "year": 2026,
+      "venue": "SoCC",
+      "official_url": "https://doi.org/10.1145/3815789.3827960",
+      "title_zh": "MosaicKV：云端多租户 LLM 服务的 SLO 感知 KV Cache 虚拟化",
+      "translation_note": "人工对照英文原题及数据库摘要，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://doi.org/10.1145/3815789.3827960"
+    },
+    {
+      "paper_id": 434265,
+      "title": "Memory-Decoupled Layer-Wise Fine-Tuning for Efficient On-Device LLM Adaptation",
+      "year": 2026,
+      "venue": "SoCC",
+      "official_url": "https://doi.org/10.1145/3815789.3827956",
+      "title_zh": "面向高效端侧 LLM 适配的内存解耦逐层微调",
+      "translation_note": "人工对照英文原题及数据库摘要，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://doi.org/10.1145/3815789.3827956"
+    },
+    {
+      "paper_id": 434263,
+      "title": "Cadence: Taming Coupled Contention in Disaggregated Agent Clouds",
+      "year": 2026,
+      "venue": "SoCC",
+      "official_url": "https://doi.org/10.1145/3815789.3827954",
+      "title_zh": "Cadence：缓解解耦式智能体云中的耦合资源争用",
+      "translation_note": "人工对照英文原题及数据库摘要，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://doi.org/10.1145/3815789.3827954"
+    },
+    {
+      "paper_id": 430322,
+      "title": "HYPIC: Position-Independent Caching for Hybrid-Attention LLM Serving",
+      "year": 2026,
+      "venue": "ACM SIGOPS ATC",
+      "official_url": "https://doi.org/10.1145/3828523.3857127",
+      "title_zh": "HYPIC：面向混合注意力 LLM 服务的位置无关缓存",
+      "translation_note": "人工对照英文原题及数据库摘要，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://doi.org/10.1145/3828523.3857127"
+    },
+    {
+      "paper_id": 430290,
+      "title": "Axon: Asynchronous Global KV-Aware Scheduling Across Distributed Instances for Agentic Workloads",
+      "year": 2026,
+      "venue": "ACM SIGOPS ATC",
+      "official_url": "https://doi.org/10.1145/3828523.3857095",
+      "title_zh": "Axon：面向智能体工作负载的分布式实例间异步全局 KV 感知调度",
+      "translation_note": "人工对照英文原题及数据库摘要，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://doi.org/10.1145/3828523.3857095"
+    },
+    {
+      "paper_id": 430285,
+      "title": "JetFire: Approximate-then-Correct Attention on Hybrid Memory for Long-Context LLM Inference",
+      "year": 2026,
+      "venue": "ACM SIGOPS ATC",
+      "official_url": "https://doi.org/10.1145/3828523.3857090",
+      "title_zh": "JetFire：面向长上下文 LLM 推理、用于混合内存的先近似后校正注意力",
+      "translation_note": "人工对照英文原题及数据库摘要，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://doi.org/10.1145/3828523.3857090"
+    },
+    {
+      "paper_id": 430279,
+      "title": "AutoTailor: Automatic and Efficient Adaptive Model Deployment for Diverse Edge Devices",
+      "year": 2026,
+      "venue": "ACM SIGOPS ATC",
+      "official_url": "https://doi.org/10.1145/3828523.3857084",
+      "title_zh": "AutoTailor：面向多样化边缘设备的自动高效自适应模型部署",
+      "translation_note": "人工对照英文原题及数据库摘要，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://doi.org/10.1145/3828523.3857084"
+    },
+    {
+      "paper_id": 430276,
+      "title": "KVLite: Efficient LLM Agent Scheduling via Head-Aware KV Sharing",
+      "year": 2026,
+      "venue": "ACM SIGOPS ATC",
+      "official_url": "https://doi.org/10.1145/3828523.3857081",
+      "title_zh": "KVLite：通过头部感知 KV 共享实现高效 LLM 智能体调度",
+      "translation_note": "人工对照英文原题及数据库摘要，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://doi.org/10.1145/3828523.3857081"
+    },
+    {
+      "paper_id": 430272,
+      "title": "ELDR: Expert-Locality-Aware Decode Routing for PD-Disaggregated MoE Serving",
+      "year": 2026,
+      "venue": "ACM SIGOPS ATC",
+      "official_url": "https://doi.org/10.1145/3828523.3857077",
+      "title_zh": "ELDR：面向 PD 解耦 MoE 服务的专家局部性感知解码路由",
+      "translation_note": "人工对照英文原题及数据库摘要，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://doi.org/10.1145/3828523.3857077"
+    },
+    {
+      "paper_id": 430271,
+      "title": "FLASH: Fault-Led, Attested, Secure Hybrid-Key Checkpoint for Confidential GPU",
+      "year": 2026,
+      "venue": "ACM SIGOPS ATC",
+      "official_url": "https://doi.org/10.1145/3828523.3857076",
+      "title_zh": "FLASH：面向机密 GPU 的故障引导、经远程证明的安全混合密钥检查点",
+      "translation_note": "人工对照英文原题及数据库摘要，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://doi.org/10.1145/3828523.3857076"
+    },
+    {
+      "paper_id": 148387,
+      "title": "Learning Binarized Representations with Pseudo-positive Sample Enhancement for Efficient Graph Collaborative Filtering",
+      "year": 2025,
+      "venue": "TOIS",
+      "official_url": "https://doi.org/10.1145/3744239",
+      "title_zh": "借助伪正样本增强的面向高效图协同过滤的二值化表示学习",
+      "translation_note": "人工对照英文原题及数据库摘要，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://doi.org/10.1145/3744239"
+    },
+    {
+      "paper_id": 89778,
+      "title": "OrthoFuse: Training-free Riemannian Fusion of Orthogonal Style-Concept Adapters for Diffusion Models",
+      "year": 2026,
+      "venue": "CVPR",
+      "official_url": "https://openaccess.thecvf.com/content/CVPR2026/html/Aliev_OrthoFuse_Training-free_Riemannian_Fusion_of_Orthogonal_Style-Concept_Adapters_for_Diffusion_CVPR_2026_paper.html",
+      "title_zh": "用于扩散模型的正交风格—概念适配器黎曼融合",
+      "translation_note": "人工对照英文原题及数据库摘要，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://openaccess.thecvf.com/content/CVPR2026/html/Aliev_OrthoFuse_Training-free_Riemannian_Fusion_of_Orthogonal_Style-Concept_Adapters_for_Diffusion_CVPR_2026_paper.html"
+    },
+    {
+      "paper_id": 58359,
+      "title": "Boosting Few-Shot Learning via Attentive Feature Regularization",
+      "year": 2024,
+      "venue": "AAAI",
+      "official_url": "https://doi.org/10.1609/aaai.v38i7.28614",
+      "title_zh": "通过注意力特征正则化提升小样本学习",
+      "translation_note": "人工对照英文原题；数据库未提供摘要，未据此推断方法细节，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://ojs.aaai.org/index.php/AAAI/article/view/28614"
+    },
+    {
+      "paper_id": 58525,
+      "title": "Intelligent Calibration for Bias Reduction in Sentiment Corpora Annotation Process",
+      "year": 2024,
+      "venue": "AAAI",
+      "official_url": "https://doi.org/10.1609/aaai.v38i9.28882",
+      "title_zh": "减少情感语料标注偏差的智能校准",
+      "translation_note": "人工对照英文原题；数据库未提供摘要，未据此推断方法细节，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://ojs.aaai.org/index.php/AAAI/article/view/28882"
+    },
+    {
+      "paper_id": 128108,
+      "title": "Retrieval-Augmented Decoding for Improving Truthfulness in Open-Ended Generation",
+      "year": 2026,
+      "venue": "ECML-PKDD",
+      "official_url": "https://doi.org/10.1007/978-3-032-37673-2_2",
+      "title_zh": "通过检索增强解码提升开放式生成的真实性",
+      "translation_note": "人工对照英文原题及数据库摘要，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://doi.org/10.1007/978-3-032-37673-2_2"
+    },
+    {
+      "paper_id": 302044,
+      "title": "Dynamic Human-in-the-Loop Assertion Generation",
+      "year": 2023,
+      "venue": "TSE",
+      "official_url": "https://doi.org/10.1109/tse.2022.3217544",
+      "title_zh": "动态的人机协同断言生成",
+      "translation_note": "人工对照英文原题；数据库未提供摘要，未据此推断方法细节，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://doi.org/10.1109/tse.2022.3217544"
+    },
+    {
+      "paper_id": 38637,
+      "title": "MVSFormer++: Revealing the Devil in Transformer's Details for Multi-View Stereo",
+      "year": 2024,
+      "venue": "ICLR",
+      "official_url": "https://doi.org/10.48550/arxiv.2401.11673",
+      "title_zh": "MVSFormer++：揭示 Transformer 细节中的魔鬼，实现多视图立体视觉",
+      "translation_note": "人工对照英文原题及数据库摘要，修正明显字面误译与断句，保留方法名、模型名和技术缩写。 Devil 为英文惯用语，译为‘细节中的魔鬼’。",
+      "source_url": "https://openreview.net/forum?id=wXWfvSpYHh"
+    },
+    {
+      "paper_id": 135421,
+      "title": "Event-based Gaze Control Systems for Real-time Spin Estimation in Professional Ball Games",
+      "year": 2026,
+      "venue": "ECCV",
+      "official_url": "https://eccv.ecva.net/virtual/2026/poster/5829",
+      "title_zh": "用于职业球类运动实时旋转估计的事件驱动注视控制系统",
+      "translation_note": "人工对照英文原题；数据库未提供摘要，未据此推断方法细节，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://eccv.ecva.net/virtual/2026/poster/5829"
+    },
+    {
+      "paper_id": 236249,
+      "title": "High Performance and Power Efficient Accelerator for Cloud Inference",
+      "year": 2023,
+      "venue": "HPCA",
+      "official_url": "https://doi.org/10.1109/hpca56546.2023.10070941",
+      "title_zh": "云推理高性能低功耗加速器",
+      "translation_note": "人工对照英文原题；数据库未提供摘要，未据此推断方法细节，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://doi.org/10.1109/hpca56546.2023.10070941"
+    },
+    {
+      "paper_id": 17071,
+      "title": "Enhancing Mixture of Experts with Independent and Collaborative Learning for Long-Tail Visual Recognition",
+      "year": 2025,
+      "venue": "IJCAI",
+      "official_url": "https://doi.org/10.24963/ijcai.2025/93",
+      "title_zh": "通过独立与协同学习增强混合专家模型，提升长尾视觉识别",
+      "translation_note": "人工对照英文原题及数据库摘要，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://doi.org/10.24963/ijcai.2025/93"
+    },
+    {
+      "paper_id": 99770,
+      "title": "High-Quality Human Motion Prediction Using Size Invariant Motion Space",
+      "year": 2024,
+      "venue": "ECAI",
+      "official_url": "https://doi.org/10.3233/faia240534",
+      "title_zh": "利用尺度不变运动空间实现高质量人体运动预测",
+      "translation_note": "人工对照英文原题；数据库未提供摘要，未据此推断方法细节，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://doi.org/10.3233/faia240534"
+    },
+    {
+      "paper_id": 29365,
+      "title": "DisGUIDE: Disagreement-Guided Data-Free Model Extraction",
+      "year": 2023,
+      "venue": "AAAI",
+      "official_url": "https://doi.org/10.1609/aaai.v37i8.26150",
+      "title_zh": "DisGUIDE：分歧引导的无数据模型提取",
+      "translation_note": "人工对照英文原题及数据库摘要，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://ojs.aaai.org/index.php/AAAI/article/view/26150"
+    },
+    {
+      "paper_id": 364530,
+      "title": "Will Dynamic Foveation Boost Cloud VR Gaming Experience?",
+      "year": 2023,
+      "venue": "NOSSDAV",
+      "official_url": "https://doi.org/10.1145/3592473.3592565",
+      "title_zh": "动态注视点渲染能否提升云端 VR 游戏体验？",
+      "translation_note": "人工对照英文原题；数据库未提供摘要，未据此推断方法细节，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://doi.org/10.1145/3592473.3592565"
+    },
+    {
+      "paper_id": 267184,
+      "title": "AWEsome-Cache: Dependency-Free Rule-Caching for Arbitrary Wildcard Patterns in TCAM",
+      "year": 2023,
+      "venue": "ICNP",
+      "official_url": "https://doi.org/10.1109/icnp59255.2023.10355586",
+      "title_zh": "AWEsome-Cache：TCAM 任意通配符模式的无依赖规则缓存",
+      "translation_note": "人工对照英文原题；数据库未提供摘要，未据此推断方法细节，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://doi.org/10.1109/icnp59255.2023.10355586"
+    },
+    {
+      "paper_id": 188813,
+      "title": "Ego vs. Exo and Active vs. Passive: Investigating the Individual and Combined Effects of Viewpoint and Navigation on Spatial Immersion and Understanding in Immersive Storytelling",
+      "year": 2025,
+      "venue": "CHI",
+      "official_url": "https://doi.org/10.1145/3706598.3713849",
+      "title_zh": "自我视角与旁观视角、主动与被动：探究视点和导航对沉浸式叙事中空间沉浸与理解的单独及联合作用",
+      "translation_note": "人工对照英文原题及数据库摘要，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://doi.org/10.1145/3706598.3713849"
+    },
+    {
+      "paper_id": 141748,
+      "title": "Order-Preserving Pattern Matching: Review",
+      "year": 2026,
+      "venue": "TKDE",
+      "official_url": "https://doi.org/10.1109/tkde.2025.3649808",
+      "title_zh": "保序模式匹配综述",
+      "translation_note": "人工对照英文原题及数据库摘要，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://doi.org/10.1109/tkde.2025.3649808"
+    },
+    {
+      "paper_id": 47649,
+      "title": "VisualRWKV: Exploring Recurrent Neural Networks for Visual Language Models",
+      "year": 2025,
+      "venue": "COLING",
+      "official_url": "https://doi.org/10.48550/arxiv.2406.13362",
+      "title_zh": "VisualRWKV：探索视觉语言模型中的循环神经网络",
+      "translation_note": "人工对照英文原题及数据库摘要，修正明显字面误译与断句，保留方法名、模型名和技术缩写。",
+      "source_url": "https://aclanthology.org/2025.coling-main.694/"
+    }
+  ]
+}

@@ -28,7 +28,7 @@ export default function PaperList() {
     queryKey: ["papers", requestParams],
     queryFn: ({ signal }) => isSearch ? api.search(requestParams, signal) : api.papers(requestParams, signal),
     placeholderData: keepPreviousData,
-    refetchInterval: api.isSnapshot ? false : 30000,
+    refetchInterval: false,
     refetchIntervalInBackground: false,
     retry: shouldRetryRead,
   });
@@ -55,8 +55,8 @@ export default function PaperList() {
   return <div className="explore-page page-enter">
     <div className="page-heading"><div><div className="eyebrow"><span className="tiny-line" />PAPER EXPLORER</div><h1>让下一篇好论文，<span>被你发现。</span></h1><p>按方向深入，按来源追踪。所有论文都保留通往原文的链接。</p></div><span className="page-heading-tag"><Icon name="book" size={15} />CCF A / B 论文库</span></div>
     <ScopeTabs filters={filters} onChange={update} />
-    <div className="explorer-searchbar"><SearchInput value={filters.q} onCommit={(q) => update({ q })} automatic={false} submitLabel="搜索" label="搜索论文" descriptionId="paper-search-help" placeholder={isAuthorSearch ? "输入作者姓名，如 Yoshua Bengio、张伟…" : "输入标题、关键词或方向，如投机解码、EAGLE3…"} /><label className="search-match"><span className="sr-only">检索方式</span><select aria-label="检索方式" value={filters.match} onChange={(event) => update({ match: event.target.value, ...(event.target.value === 'author' && filters.sort === 'relevance' ? {sort: 'publication_desc'} : {}) })}><option value="auto">智能匹配</option><option value="exact">完整标题</option><option value="fuzzy">模糊匹配</option><option value="keywords">关键词 AND</option><option value="author">作者姓名</option></select></label><button className="button secondary filter-toggle" onClick={() => setFiltersOpen(!filtersOpen)} aria-expanded={filtersOpen}><Icon name="sliders" size={17} />筛选{active.length > 0 ? ` · ${active.length}` : ""}</button></div>
-    <p className="search-help paper-search-help" id="paper-search-help"><Icon name="sparkles" size={13} />{isAuthorSearch ? "回车或点击搜索 · 姓名各部分匹配同一位作者 · 忽略大小写、重音和姓名词序，支持中文姓名" : "回车或点击搜索 · 支持中文方向和常用简称 · 英文不区分大小写，可用词首片段或轻微拼写错误"}</p>
+    <div className="explorer-searchbar"><SearchInput value={filters.q} onCommit={(q) => update({ q })} automatic={false} submitLabel="搜索" label="搜索论文" descriptionId="paper-search-help" placeholder={isAuthorSearch ? "输入作者姓名，如 Yoshua Bengio、张伟…" : "描述研究问题，如 KV 缓存卸载、边缘设备协同推理…"} /><label className="search-match"><span className="sr-only">检索方式</span><select aria-label="检索方式" value={filters.match} onChange={(event) => update({ match: event.target.value, ...(event.target.value === 'author' && filters.sort === 'relevance' ? {sort: 'publication_desc'} : {}) })}><option value="auto">智能匹配</option><option value="exact">完整标题</option><option value="fuzzy">模糊匹配</option><option value="keywords">关键词 AND</option><option value="author">作者姓名</option></select></label><button className="button secondary filter-toggle" onClick={() => setFiltersOpen(!filtersOpen)} aria-expanded={filtersOpen}><Icon name="sliders" size={17} />筛选{active.length > 0 ? ` · ${active.length}` : ""}</button></div>
+    <p className="search-help paper-search-help" id="paper-search-help"><Icon name="sparkles" size={13} />{isAuthorSearch ? "回车或点击搜索 · 姓名各部分匹配同一位作者 · 忽略大小写、重音和姓名词序，支持中文姓名" : "回车或点击搜索 · 支持中文研究描述及专业术语（KV Cache、RAG、Speculative Decoding）· 自动扩展英文概念并检索标题与摘要"}</p>
     {contextQuery.error && <ErrorState message="筛选选项暂时无法加载，已显示的论文仍可浏览。" onRetry={() => contextQuery.refetch()} />}
     <div className="explorer-layout">
       <aside className={`filters-panel panel ${filtersOpen ? "expanded" : ""}`} aria-label="论文筛选器">
@@ -73,7 +73,12 @@ export default function PaperList() {
       <section className="explorer-results" aria-label="论文结果" aria-busy={result.isFetching}>
         {filters.venue && filters.include_associated && <p className="search-explanation" role="status">已包含 {filters.venue} 的官方期刊发表关联。关联论文按期刊发表年份筛选，卡片展示正式出版来源。</p>}
         {isSearch && data?.query_topic && <p className="search-explanation" role="status">按研究方向“{data.query_topic.name}”检索，已应用当前年份、来源等筛选。</p>}
-        {isSearch && data?.query_rewrite && <p className="search-explanation" role="status">按常见写法“{data.query_rewrite}”检索。</p>}
+        {isSearch && data?.match_mode === "research" && data?.query_concepts?.length > 0 && <div className="search-explanation">
+          <span role="status">检索已解析为：{data.query_concepts.map(item => item.label).join("、")}。{data.query_unresolved?.length > 0 && <>另按中文题名匹配“{data.query_unresolved.join("、")}”。</>}</span>
+          <details key={filters.q}><summary>查看检索词组</summary>{data.query_rewrite}</details>
+        </div>}
+        {isSearch && data?.match_mode === "research" && !data?.query_concepts?.length && data?.query_unresolved?.length > 0 && <p className="search-explanation" role="status">未匹配到预置研究概念，当前按中文题名词项检索“{data.query_unresolved.join("、")}”。可补充英文术语或常用研究方向词以检索英文标题与摘要。</p>}
+        {isSearch && data?.query_rewrite && data?.match_mode !== "research" && <p className="search-explanation" role="status">按常见写法“{data.query_rewrite}”检索。</p>}
         {isSearch && data?.match_mode === "author" && <p className="search-explanation" role="status">按全部作者姓名检索，已应用当前年份、来源等筛选。同名作者可能合并显示，请结合论文核对。</p>}
         {isSearch && data?.match_mode === "fuzzy" && <p className="search-explanation" role="status">正在显示近似词项匹配：容忍一次拼写编辑／相邻字母颠倒，并补全各个英文词首片段（至少 3 个字符）。需要逐字核对时请选择“完整标题”。{data.query_expansions?.length > 0 && <span> 展开词：{data.query_expansions.map(row => `${row.token} → ${row.alternatives.join(" / ")}`).join("；")}</span>}</p>}
         {isSearch && !result.isFetching && !result.error && data?.total === 0 && active.length > 0 && <button className="button secondary" onClick={() => update({ direction: "", venue: "", year: "", access: "", level: "", type: "" })}>保留关键词，在全部已核验论文中查找</button>}
@@ -82,7 +87,7 @@ export default function PaperList() {
         {!result.error && !result.isPending && <AcceptedPapers items={accepted}/>}
         {result.error ? <ErrorState message={result.error.message} onRetry={() => result.refetch()} /> : result.isPending ? <LoadingState rows={4} /> : data?.items.length ? <div className={`paper-stack ${result.isPlaceholderData ? "refreshing" : ""}`}>{data.items.map((p) => <PaperCard key={p.id} paper={p} compactMode={compactMode} />)}</div> : accepted.length ? <p className="muted small">本次没有匹配的正式发表论文；上方录用记录不计入正式论文总数。</p> : <EmptyState action={<button className="button secondary" onClick={clear}>清除所有筛选</button>} />}
         {!result.error && data && <nav className="pagination" aria-label="论文分页"><span>第 {filters.page} / {number(pages)} 页 · 共 {number(data.total)} 篇</span><div><label className="sr-only" htmlFor="page-size">每页条数</label><select id="page-size" value={filters.size} onChange={(e) => update({ size: e.target.value })}><option value="10">10 条 / 页</option><option value="20">20 条 / 页</option><option value="50">50 条 / 页</option></select><button className="icon-button" aria-label="上一页" disabled={filters.page <= 1 || result.isPlaceholderData} onClick={() => update({ page: filters.page - 1 }, { resetPage: false })}><Icon name="back" size={17} /></button><span className="current-page">{filters.page}</span><button className="icon-button" aria-label="下一页" disabled={filters.page >= pages || result.isPlaceholderData} onClick={() => update({ page: filters.page + 1 }, { resetPage: false })}><Icon name="arrow" size={17} /></button></div></nav>}
-        <p className="results-note"><Icon name="info" size={14} />缺少完整发布日期时按归属年份排序，同年仅有年份的记录排在具体日期之后。支持英文关键词、完整标题、作者姓名和常用中文主题；方向标签为规则与来源先验归类，发表归属待核验的记录会单独提示。</p>
+        <p className="results-note"><Icon name="info" size={14} />缺少完整发布日期时按归属年份排序，同年仅有年份的记录排在具体日期之后。支持中英文关键词、完整标题、作者姓名和研究概念扩展；概念检索基于标题与摘要词项，不代表向量语义相似度。方向标签为规则与来源先验归类，发表归属待核验的记录会单独提示。</p>
       </section>
     </div>
   </div>;

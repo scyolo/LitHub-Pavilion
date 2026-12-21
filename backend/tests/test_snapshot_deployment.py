@@ -68,7 +68,7 @@ async def test_large_snapshot_preparation_does_not_block_event_loop(monkeypatch,
         preparation_threads.append(threading.get_ident())
         return {"revision": "a" * 64}, {}
 
-    async def publish(*args):
+    async def publish(*args, **kwargs):
         finished.set()
         return {"state": "dispatched"}
 

@@ -1,6 +1,8 @@
 """Allowlisted reader metadata, content-addressed chunks, and atomic manifest updates."""
 import hashlib
+import gzip
 import json
+import io
 import math
 import os
 import re
@@ -15,20 +17,25 @@ from app.services.snapshot_overview import OverviewBuilder, VENUE_TOPIC_LIMIT
 
 SCHEMA_VERSION = 1
 MAX_FILE_BYTES = 8 * 1024 * 1024
+# Keep the paper-chunk transfer cap independent of test and consumer-specific
+# MAX_FILE_BYTES overrides used when splitting other snapshot assets.
+_MAX_PAPER_CHUNK_BYTES = 8 * 1024 * 1024
 # Use a conservative decimal Pages site limit and reserve 16 MiB for the UI.
 # The final build is independently checked, including all non-snapshot assets.
 MAX_PAGES_SITE_BYTES = 1_000_000_000
 PAGES_UI_RESERVE_BYTES = 16 * 1024 * 1024
 MAX_SNAPSHOT_BYTES = MAX_PAGES_SITE_BYTES - PAGES_UI_RESERVE_BYTES
 _HASH = re.compile(r"[0-9a-f]{64}")
-_CONTENT_PATH = re.compile(r"(catalog|papers)-([0-9a-f]{64})\.json")
+_CONTENT_PATH = re.compile(r"(catalog|papers)-([0-9a-f]{64})\.json(\.gz)?")
 _MANIFEST_KEYS = {"schema_version", "revision", "generated_at", "paper_count", "catalog", "chunks"}
 _PAPER_KEYS = {
-    "id", "title", "venue", "venue_name", "venue_type", "level", "year", "abstract_preview",
+    "id", "title", "title_zh", "venue", "venue_name", "venue_type", "level", "year", "abstract_preview",
     "authors_preview", "publication_date", "created_at", "venue_confirmed", "directions",
     "first_author", "authors_count", "citation_count", "pdf_status", "pdf_source", "doi",
     "official_url", "oa_url", "abstract", "authors", "direction_details", "arxiv_id", "dblp_key", "updated_at",
 }
+_LEGACY_PAPER_KEYS = _PAPER_KEYS - {"title_zh"}
+_BILINGUAL_PAPER_KEYS = _PAPER_KEYS | {"title_zh_machine"}
 _LOG_KEYS = {"run_id", "task_type", "status", "papers_new", "papers_updated", "started_at", "finished_at"}
 _VENUE_KEYS = {"id", "abbr", "name", "type", "level", "ccf_area", "active"}
 
@@ -63,17 +70,42 @@ def _write_content(directory: Path, prefix: str, content: bytes) -> dict:
     if len(content) > MAX_FILE_BYTES:
         raise ValueError("Snapshot chunk exceeds the file size limit")
     digest = hashlib.sha256(content).hexdigest()
-    filename = f"{prefix}-{digest}.json"
+    filename = f"{prefix}-{digest}.json.gz" if prefix == "papers" else f"{prefix}-{digest}.json"
+    stored = gzip.compress(content, mtime=0) if prefix == "papers" else content
     path = directory / filename
     if path.is_symlink():
         raise ValueError("Snapshot content must not be a symlink")
     if path.exists():
-        if path.read_bytes() != content:
+        existing = path.read_bytes()
+        if prefix == "papers":
+            try:
+                existing = _decompress_paper_chunk(existing, digest)
+            except ValueError as exc:
+                raise ValueError("Existing content-addressed snapshot file is corrupt") from exc
+            if existing != content:
+                raise ValueError("Existing content-addressed snapshot file is corrupt")
+        elif existing != stored:
             raise ValueError("Existing content-addressed snapshot file is corrupt")
         os.chmod(path, 0o644)
     else:
-        _atomic_write(path, content)
+        _atomic_write(path, stored)
     return {"path": filename, "sha256": digest}
+
+
+def _decompress_paper_chunk(stored: bytes, expected_sha256: str | None = None) -> bytes:
+    """Decode one gzip paper chunk while bounding expansion and checking its raw digest."""
+    if len(stored) > _MAX_PAPER_CHUNK_BYTES:
+        raise ValueError("Snapshot paper chunk exceeds the compressed size limit")
+    try:
+        with gzip.GzipFile(fileobj=io.BytesIO(stored)) as stream:
+            content = stream.read(_MAX_PAPER_CHUNK_BYTES + 1)
+    except (OSError, EOFError) as exc:
+        raise ValueError("Snapshot paper chunk compression is invalid") from exc
+    if len(content) > _MAX_PAPER_CHUNK_BYTES:
+        raise ValueError("Snapshot paper chunk exceeds the decompressed size limit")
+    if expected_sha256 is not None and hashlib.sha256(content).hexdigest() != expected_sha256:
+        raise ValueError("Snapshot content hash does not match")
+    return content
 
 
 def _public_logs(db):
@@ -188,10 +220,11 @@ def export_snapshot(session_factory, directory: Path, *, chunk_size: int = 1000,
                     half = len(group) // 2
                     pending[0:0] = [group[:half], group[half:]]
                     continue
-                total_bytes += len(content)
+                entry = _write_content(directory, "papers", content)
+                chunks.append({**entry, "count": len(group)})
+                total_bytes += (directory / entry["path"]).stat().st_size
                 if total_bytes > MAX_SNAPSHOT_BYTES:
                     raise ValueError("Snapshot exceeds the total size limit")
-                chunks.append({**_write_content(directory, "papers", content), "count": len(group)})
             last_id = papers[-1].id
             db.expunge_all()
     timestamp = (generated_at or datetime.now(timezone.utc)).astimezone(timezone.utc).isoformat()
@@ -324,12 +357,27 @@ def _load_entry(directory, entry, prefix):
     _check_keys(entry, keys, "file entry")
     path = entry["path"]
     match = _CONTENT_PATH.fullmatch(path) if isinstance(path, str) else None
-    if not match or match[1] != prefix or match[2] != entry["sha256"]:
+    if (not match or match[1] != prefix or match[2] != entry["sha256"]
+            or (prefix == "catalog" and match[3] is not None)):
         raise ValueError("Invalid snapshot file path or digest")
-    value, content = _read_json(directory / path)
-    if hashlib.sha256(content).hexdigest() != entry["sha256"]:
+    target = directory / path
+    if prefix == "papers" and path.endswith(".json.gz"):
+        if target.is_symlink() or not target.is_file() or target.stat().st_size > _MAX_PAPER_CHUNK_BYTES:
+            raise ValueError("Snapshot file is missing, unsafe, or too large")
+        stored = target.read_bytes()
+        raw = _decompress_paper_chunk(stored, entry["sha256"])
+        content = raw
+        stored_size = len(stored)
+        try:
+            value = json.loads(content, parse_constant=_reject_constant)
+        except (UnicodeError, json.JSONDecodeError) as exc:
+            raise ValueError("Snapshot paper chunk is not valid JSON") from exc
+    else:
+        value, content = _read_json(target)
+        stored_size = len(content)
+    if not (prefix == "papers" and path.endswith(".json.gz")) and hashlib.sha256(content).hexdigest() != entry["sha256"]:
         raise ValueError("Snapshot content hash does not match")
-    return value, len(content)
+    return value, stored_size
 
 
 def _validate_contents(directory: Path, manifest: dict) -> None:
@@ -378,7 +426,10 @@ def _validate_contents(directory: Path, manifest: dict) -> None:
         if not isinstance(rows, list) or not _integer(entry["count"], 1) or len(rows) != entry["count"]:
             raise ValueError("Snapshot chunk count does not match")
         for row in rows:
-            _check_keys(row, _PAPER_KEYS, "paper")
+            if not isinstance(row, dict) or set(row) not in (_BILINGUAL_PAPER_KEYS, _PAPER_KEYS, _LEGACY_PAPER_KEYS):
+                raise ValueError("Invalid public paper fields")
+            if type(row.get("title_zh_machine", False)) is not bool or (row.get("title_zh_machine") and not row.get("title_zh")):
+                raise ValueError("Invalid translation provenance")
             pid = row["id"]
             if not _integer(pid, 1) or pid in ids:
                 raise ValueError("Invalid or duplicate paper id")
@@ -387,6 +438,8 @@ def _validate_contents(directory: Path, manifest: dict) -> None:
                 raise ValueError("Paper is outside the public scope")
             if not isinstance(row["title"], str) or not row["title"].strip() or not _integer(row["year"]) or not 2000 <= row["year"] <= 2100:
                 raise ValueError("Invalid paper title or year")
+            if "title_zh" in row and row["title_zh"] is not None and (not isinstance(row["title_zh"], str) or not row["title_zh"].strip()):
+                raise ValueError("Invalid Chinese paper title")
             for key in ("official_url", "oa_url"):
                 if row[key] is not None and safe_http_url(row[key]) != row[key]:
                     raise ValueError("Unsafe public paper link")
@@ -440,7 +493,9 @@ def _validate_contents(directory: Path, manifest: dict) -> None:
                                                     browse_chunk_size=descriptor.get("browse_chunk_size"),
                                                     publication_catalog=catalog if 'publication_pages' in descriptor else None):
             raise ValueError("Public reader index does not match the complete snapshot")
-        total_bytes += sum((directory / entry["path"]).stat().st_size for entry in reader_entries(catalog, directory))
+        sources = {entry["path"] for entry in manifest["chunks"]}
+        extra = {entry["path"] for entry in reader_entries(catalog, directory)} - sources
+        total_bytes += sum((directory / name).stat().st_size for name in extra)
         if total_bytes > MAX_SNAPSHOT_BYTES:
             raise ValueError("Snapshot reader assets exceed the total size limit")
 

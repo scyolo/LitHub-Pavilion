@@ -19,7 +19,7 @@ export default function Home({ theme = "dark", onThemeChange }) {
   const catalog = useDashboard();
   const dashboard = useDashboard(scope);
   const data = dashboard.data;
-  const latest = useQuery({ queryKey: ["papers", "latest", scope], queryFn: ({ signal }) => api.latest(scope, signal), refetchInterval: api.isSnapshot ? false : 30000 });
+  const latest = useQuery({ queryKey: ["papers", "latest", scope], queryFn: ({ signal }) => api.latest(scope, signal), refetchInterval: false, refetchIntervalInBackground: false });
   const openPapers = (extra) => navigate(paperHref(null, { ...scope, ...extra }));
   useEffect(() => {
     if (data && !performance.getEntriesByName("lithub-home-ready").length) {

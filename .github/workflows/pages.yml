@@ -1,5 +1,7 @@
 name: Publish reader snapshot
 on:
+  schedule:
+    - cron: '23 2 * * 1'
   repository_dispatch:
     types: [snapshot-updated]
   workflow_dispatch:
@@ -13,6 +15,8 @@ on:
       - 'scripts/check_pages_size.py'
       - 'backend/scripts/sync_deadlines.py'
       - 'seeds/venues.csv'
+      - 'seeds/research_concepts.json'
+      - 'seeds/chinese_titles.json'
       - '.github/workflows/pages.yml'
 permissions:
   contents: read

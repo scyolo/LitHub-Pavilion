@@ -30,9 +30,13 @@ describe("static reader query contract", () => {
     const api = await engine();
     expect(() => api.papers(params)).toThrow();
   });
-  it.each(["中文检索", "?!", "word ".repeat(25), "a".repeat(301)])("rejects invalid search instead of showing all papers", async (q) => {
+  it.each(["?!", "word ".repeat(25), "a".repeat(301)])("rejects invalid search instead of showing all papers", async (q) => {
     const api = await engine();
     expect(() => api.search({ q })).toThrow();
+  });
+  it('keeps unmatched Chinese text visible as an unresolved research query', async () => {
+    const api = await engine();
+    expect(api.search({ q: '中文检索' })).toMatchObject({ total: 0, match_mode: 'research', query_unresolved: ['中文检索'] });
   });
   it("keeps dashboard counts and zero-venue scope consistent", async () => {
     const api = await engine();

@@ -7,8 +7,10 @@ import { createConferenceScope } from './conference-scope.js';
 import { acceptedTitleParams, validateAcceptedReferences } from './accepted-publications.js';
 import { createSnapshotEngine, normalizedTitle, queryTokens, parseParams, readerError } from "./snapshot-engine.js";
 import { unpackDescriptor } from './compact-index.js';
+import { hasChinese, localizedTitleKey, resolveResearchQuery, researchTokenGroups } from './research-query.js';
 
-export const browseCardFields = ["id", "title", "venue", "year", "publication_date", "created_at", "citation_count", "directions", "venue_confirmed", "doi", "official_url", "oa_url", "first_author", "authors_count", "pdf_status", "pdf_source"];
+export const browseCardFields = ["id", "title", "venue", "year", "publication_date", "created_at", "citation_count", "directions", "venue_confirmed", "doi", "official_url", "oa_url", "first_author", "authors_count", "pdf_status", "pdf_source", "title_zh", "title_zh_machine"];
+const legacyBrowseCardFields = browseCardFields.slice(0, -2);
 const invalid = () => readerError("轻量索引校验失败，请重新发布快照", 503, "INVALID_SNAPSHOT");
 
 const buildOrder = typeof __SNAPSHOT_PUBLICATION_ORDER__ === 'undefined' ? null : __SNAPSHOT_PUBLICATION_ORDER__;
@@ -51,11 +53,15 @@ export function createLazyReader({ manifest, catalog, download, onProgress = () 
     } };
   }
 
-  if (![1, 2, 3, 5, 7, 9].includes(descriptor.version) || descriptor.paper_count !== manifest.paper_count || JSON.stringify(descriptor.fields) !== JSON.stringify(browseCardFields) || !Array.isArray(descriptor.browse) || !Array.isArray(descriptor.details) || descriptor.details.length !== manifest.chunks.length) throw invalid();
+  const cardFields = descriptor.fields;
+  if (![1, 2, 3, 5, 7, 9].includes(descriptor.version) || descriptor.paper_count !== manifest.paper_count
+      || ![browseCardFields, browseCardFields.slice(0, -1), legacyBrowseCardFields].some(fields => JSON.stringify(cardFields) === JSON.stringify(fields))
+      || !Array.isArray(descriptor.browse) || !Array.isArray(descriptor.details) || descriptor.details.length !== manifest.chunks.length) throw invalid();
   for (const [entries, prefix] of [[descriptor.browse, "browse"], [descriptor.details, "compressed"]]) {
     if (entries.length > 4096 || entries.reduce((sum, entry) => sum + entry.count, 0) !== manifest.paper_count) throw invalid();
     entries.forEach((entry, index) => {
-      if (!/^[0-9a-f]{64}$/.test(entry.sha256) || entry.path !== `${prefix}-${entry.sha256}.json.gz` || !Number.isSafeInteger(entry.count) || entry.count < 1) throw invalid();
+      const sharedDetail = prefix === 'compressed' && entry.path === manifest.chunks[index].path && entry.path.endsWith('.json.gz');
+      if (!/^[0-9a-f]{64}$/.test(entry.sha256) || !sharedDetail && entry.path !== `${prefix}-${entry.sha256}.json.gz` || !Number.isSafeInteger(entry.count) || entry.count < 1) throw invalid();
       if (prefix === "compressed" && (entry.sha256 !== manifest.chunks[index].sha256 || entry.count !== manifest.chunks[index].count || !Number.isSafeInteger(entry.min_id) || !Number.isSafeInteger(entry.max_id) || entry.min_id < 1 || entry.max_id < entry.min_id || !Array.isArray(entry.venues) || !Array.isArray(entry.years) || !Array.isArray(entry.directions))) throw invalid();
     });
   }
@@ -199,7 +205,7 @@ export function createLazyReader({ manifest, catalog, download, onProgress = () 
       return data;
     }, context);
   }
-  async function batches(entries, context = {}, concurrency = descriptor.version >= 5 ? 6 : 4) {
+  async function batches(entries, context = {}, concurrency = descriptor.version >= 9 ? 12 : descriptor.version >= 5 ? 6 : 4) {
     throwIfAborted(context.signal);
     let cursor = 0, loaded = 0;
     const result = new Array(entries.length), batch = new AbortController();
@@ -223,8 +229,8 @@ export function createLazyReader({ manifest, catalog, download, onProgress = () 
   const cardBatches = (entries, context = {}) => batches(entries, context, 16);
   function cards(rows) {
     return rows.map((values) => {
-      if (!Array.isArray(values) || values.length !== browseCardFields.length) throw invalid();
-      const card = Object.fromEntries(browseCardFields.map((field, index) => [field, values[index]]));
+      if (!Array.isArray(values) || values.length !== cardFields.length) throw invalid();
+      const card = Object.fromEntries(cardFields.map((field, index) => [field, values[index]]));
       const venue = venues.get(card.venue);
       if (!venue) throw invalid();
       return { ...card, level: venue.level, venue_type: venue.type, venue_name: venue.name, abstract: null, abstract_preview: null, authors_preview: card.first_author ? [card.first_author] : [], authors: [], direction_details: [] };
@@ -242,13 +248,15 @@ export function createLazyReader({ manifest, catalog, download, onProgress = () 
   }
   async function indexedSearch(params, fuzzy = false, filters = parseParams(params, true), context = {}) {
     if (typeof params.q !== "string" || params.q.length > 2000) queryTokens(params.q);
-    const title = normalizedTitle(params.q);
+    const title = localizedTitleKey(params.q);
     const titles = await batches(descriptor.search.titles[await bucket(title)] || [], context);
     if (titles.some((row) => !Array.isArray(row) || row.length !== 2 || typeof row[0] !== "string" || !Number.isSafeInteger(row[1]) || row[1] < 1)) throw invalid();
     const exact = titles.filter((row) => row[0] === title).map((row) => row[1]);
-    const tokens = params.match === "exact" ? [] : queryTokens(params.q, exact.length > 0);
-    let tokenGroups = tokens.map(token => [token]);
-    if (fuzzy && descriptor.version >= 3 && tokens.length) {
+    const research = exact.length ? null : resolveResearchQuery(params.q, params.match || 'auto');
+    const knownTitle = exact.length > 0 && (!hasChinese(params.q) || (params.match || 'auto') === 'auto');
+    const tokens = params.match === "exact" ? [] : research ? [...new Set(researchTokenGroups(research).flat())] : queryTokens(params.q, knownTitle);
+    let tokenGroups = research ? researchTokenGroups(research) : tokens.map(token => [token]);
+    if (fuzzy && descriptor.version >= 3 && tokens.length && !hasChinese(params.q)) {
       const terms = await vocabulary.run("terms", async shared => {
         const rows = await batches(descriptor.search.vocabulary, shared);
         if(rows[0]?.[0]!=='$vocab'&&rows.some(row => !Array.isArray(row) || row.length !== 2 || !/^[a-z0-9]+$/.test(row[0]) || !Number.isSafeInteger(row[1]) || row[1] < 1)) throw invalid();
@@ -307,7 +315,7 @@ export function createLazyReader({ manifest, catalog, download, onProgress = () 
   const publishedPages = Object.hasOwn(descriptor, 'publication_pages')
     ? checkPublishedPages(descriptor.publication_pages, catalog, manifest.paper_count)
     : currentBuild?.pages;
-  const publishedCards = new Map(cards(currentBuild?.rows || []).map(card => [card.id, card]));
+  const publishedCards = new Map(cards((currentBuild?.rows || []).map(row => row.slice(0, cardFields.length))).map(card => [card.id, card]));
   const ranked = descriptor.version >= 5 ? createRankedReader({ descriptor, manifest, catalog, batches, cardBatches, cards, chunk, bucket, selectedEntries, downloadAuthorDirectory,lookupEntries, publishedPages, publishedCards }) : null;
   const api = {
     async call(method, params = {}, context = {}) {
@@ -342,13 +350,13 @@ export function createLazyReader({ manifest, catalog, download, onProgress = () 
         const mode = params.match || "auto";
         async function runIndexed(fuzzy) {
           const scope = [filters.venue, filters.year, filters.level, filters.type, [...filters.directions].sort()];
-          const key = JSON.stringify([params.q, mode === "exact", fuzzy, scope]);
+          const key = JSON.stringify([params.q, mode, fuzzy, scope]);
           const prepared = await searches.run(key, shared => indexedSearch(params, fuzzy, filters, shared), context);
-          return prepared.search({ ...params, match: mode === "exact" ? "exact" : fuzzy ? "fuzzy" : "keywords" });
+          return prepared.search({ ...params, match: mode === "exact" ? "exact" : fuzzy ? "fuzzy" : mode === "auto" ? "auto" : "keywords" });
         }
         if (mode === "fuzzy") return runIndexed(true);
         const result = await runIndexed(false);
-        if (mode !== "auto" || result.total || descriptor.version < 3) return result;
+        if (mode !== "auto" || result.total || descriptor.version < 3 || hasChinese(params.q)) return result;
         return runIndexed(true);
       }
       const entries = selectedEntries(filters);

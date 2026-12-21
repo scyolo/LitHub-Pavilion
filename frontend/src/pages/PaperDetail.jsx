@@ -11,7 +11,7 @@ export default function PaperDetail() {
   const { id } = useParams();
   const location = useLocation();
   const [copied, setCopied] = useState(false);
-  const query = useQuery({ queryKey: ["paper", id], queryFn: ({ signal }) => api.paper(id, signal), refetchInterval: api.isSnapshot ? false : 30000, refetchIntervalInBackground: false });
+  const query = useQuery({ queryKey: ["paper", id], queryFn: ({ signal }) => api.paper(id, signal), refetchInterval: false, refetchIntervalInBackground: false });
   const paper = query.data;
   const candidateFrom = location.state?.from;
   const from = typeof candidateFrom === "string" && /^\/papers(?:\?|$)/.test(candidateFrom) && !candidateFrom.includes("\\") ? candidateFrom : "/papers";
@@ -28,7 +28,7 @@ export default function PaperDetail() {
 
   return <article className="detail-page page-enter">
     <Link to={from} className="back-link"><Icon name="back" size={16} />返回论文探索</Link>
-    <div className="detail-heading"><div className="paper-meta"><Link className="venue-label" to={paperHref(null, { venue: venue.abbr })}>{venue.abbr}</Link><span className={`level-badge level-${venue.level?.toLowerCase()}`}>{paper.venue_confirmed ? 'CCF' : '候选来源'} {venue.level}</span><span>{venue.type === "journal" ? "期刊" : "会议"} · {paper.year}</span>{links.oa && <span className="oa-badge"><span />有开放版本</span>}</div><h1>{paper.title}</h1><p className="detail-authors">{(paper.authors || []).map((a) => a.name).join("  ·  ") || "作者信息暂缺"}</p><div className="detail-topics">{(paper.directions || []).map((d) => <Link key={d.code} className="topic-tag" style={{ "--topic": topic(d.code).color }} to={paperHref(null, { direction: d.code })}>{d.name}<small>{d.source === "manual" ? " · 人工" : ""}</small></Link>)}</div></div>
+    <div className="detail-heading"><div className="paper-meta"><Link className="venue-label" to={paperHref(null, { venue: venue.abbr })}>{venue.abbr}</Link><span className={`level-badge level-${venue.level?.toLowerCase()}`}>{paper.venue_confirmed ? 'CCF' : '候选来源'} {venue.level}</span><span>{venue.type === "journal" ? "期刊" : "会议"} · {paper.year}</span>{links.oa && <span className="oa-badge"><span />有开放版本</span>}</div><h1>{paper.title}</h1>{paper.title_zh && <p className="detail-title-zh" lang="zh-CN">{paper.title_zh}{paper.title_zh_machine && <small className="machine-title">机译</small>}</p>}<p className="detail-authors">{(paper.authors || []).map((a) => a.name).join("  ·  ") || "作者信息暂缺"}</p><div className="detail-topics">{(paper.directions || []).map((d) => <Link key={d.code} className="topic-tag" style={{ "--topic": topic(d.code).color }} to={paperHref(null, { direction: d.code })}>{d.name}<small>{d.source === "manual" ? " · 人工" : ""}</small></Link>)}</div></div>
     <div className="detail-layout"><div className="detail-main"><section className="panel abstract-panel"><h2><Icon name="text" size={19} />论文摘要 <span>ABSTRACT</span></h2><p className={paper.abstract ? "abstract-text" : "muted"}>{paper.abstract || "上游数据源暂未提供摘要。你可以通过右侧官方链接阅读原文。"}</p></section>{paper.note && <section className="panel"><h2>研究备注</h2><p className="abstract-text">{paper.note}</p></section>}
       <section className="panel provenance-panel"><h2><Icon name="shield" size={18} />关于这条记录</h2><p>{paper.venue_confirmed ? "这条记录已获得来源关联或出版目录证据。正式标题、会议分轨及 CCF 归属仍以出版方和 CCF 官方目录为准。" : "该记录尚未证明属于标示的 CCF 主会 / 期刊，可能是预印本、Findings、其他分轨或同名来源。保留记录便于全库查询，不代表已经确认正式录用。"}</p><p>方向标签基于标题、摘要与来源先验自动匹配；引用数来自外部索引，不是实时学术评价。预印本日期与正式发表年份可能不同。</p></section></div>
       <aside className="detail-aside"><PaperAccess paper={paper} />

@@ -6,6 +6,12 @@ import PaperCard from './PaperCard.jsx';
 afterEach(cleanup);
 const paper = { id: 1, title: 'Paper with multiple resources', venue: 'ICML', level: 'A', year: 2025, venue_confirmed: true, official_url: 'https://proceedings.mlr.press/v1/paper.html', oa_url: 'https://arxiv.org/abs/2501.00001' };
 
+it('shows a Chinese title while retaining the original title', () => {
+  render(<MemoryRouter><PaperCard paper={{ ...paper, title_zh: '保留 KV Cache 术语的中文题目' }} /></MemoryRouter>);
+  expect(screen.getByRole('link', { name: paper.title })).toBeInTheDocument();
+  expect(screen.getByText('保留 KV Cache 术语的中文题目')).toHaveAttribute('lang', 'zh-CN');
+});
+
 it('shows distinct official and open access resources together', () => {
   render(<MemoryRouter><PaperCard paper={paper} /></MemoryRouter>);
   const resources = screen.getAllByRole('link').filter((link) => link.target === '_blank');

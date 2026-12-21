@@ -63,3 +63,44 @@ def test_fts_porter_stemming(session_factory, db, sample_venue):
     engine = session_factory.kw["bind"]
     # porter 词干化：decoded → decod，应命中标题 decoding
     assert _search_count(engine, '"decoded"') == 1
+
+
+def test_localized_title_index_uses_bigrams_and_tracks_updates(session_factory, db, sample_venue):
+    paper = Paper(
+        source="dblp",
+        dblp_key="conf/nips/fts-localized-01",
+        title="Fast LLM Inference",
+        title_zh="面向KV缓存的显存优化",
+        title_norm="fast llm inference",
+        venue_id=sample_venue.id,
+        year=2025,
+        ccf_level="A",
+        ccf_area="人工智能",
+        official_url="https://example.org/localized",
+    )
+    db.add(paper)
+    db.commit()
+    engine = session_factory.kw["bind"]
+
+    with engine.connect() as connection:
+        assert connection.exec_driver_sql(
+            "SELECT rowid FROM paper_localized_fts WHERE paper_localized_fts MATCH ?", ('"缓存"',)
+        ).all() == [(paper.id,)]
+        assert connection.exec_driver_sql(
+            "SELECT id FROM papers WHERE api_localized_title_key(title_zh)=api_localized_title_key(?)",
+            (" 面向 KV-缓存 的显存优化！ ",),
+        ).all() == []
+        assert connection.exec_driver_sql(
+            "SELECT id FROM papers WHERE api_localized_title_key(title_zh)=api_localized_title_key(?)",
+            ("面向KV缓存的显存优化",),
+        ).all() == [(paper.id,)]
+
+    paper.title_zh = "边缘设备协同调度"
+    db.commit()
+    with engine.connect() as connection:
+        assert connection.exec_driver_sql(
+            "SELECT rowid FROM paper_localized_fts WHERE paper_localized_fts MATCH ?", ('"缓存"',)
+        ).all() == []
+        assert connection.exec_driver_sql(
+            "SELECT rowid FROM paper_localized_fts WHERE paper_localized_fts MATCH ?", ('"协同"',)
+        ).all() == [(paper.id,)]

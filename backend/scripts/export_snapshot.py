@@ -17,7 +17,11 @@ def main():
     parser.add_argument("--allow-empty", action="store_true", help="Only for an explicit empty-site fixture; never replaces nonempty data")
     parser.add_argument("--check-database", action="store_true", help="Require every public snapshot field to match the current database")
     parser.add_argument("--publish", action="store_true", help="Verify against the database, upload the public snapshot and dispatch Pages")
+    parser.add_argument("--single-version", action="store_true",
+                        help="Publish only the current version in the site tree; the previous version remains available as its parent commit")
     args = parser.parse_args()
+    if args.single_version and not args.publish:
+        parser.error("--single-version requires --publish")
     if args.validate_only:
         manifest = validate_snapshot(args.output)
     else:
@@ -50,7 +54,10 @@ def main():
         if not settings.pages_repository or not settings.pages_token_file.is_file():
             parser.error("Configure PAGES_REPOSITORY and PAGES_TOKEN_FILE before publishing")
         token = settings.pages_token_file.read_text(encoding="utf-8").strip()
-        result["publication"] = asyncio.run(publish_snapshot(args.output, repository=settings.pages_repository, token=token))
+        result["publication"] = asyncio.run(publish_snapshot(
+            args.output, repository=settings.pages_repository, token=token,
+            keep_previous=not args.single_version,
+        ))
     print(json.dumps(result, ensure_ascii=True))
 
 
