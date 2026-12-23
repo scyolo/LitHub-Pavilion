@@ -99,11 +99,19 @@ def localized_search_terms(value):
     return " ".join(localized_tokens(value))
 
 
-def search_terms(paper):
+def _normalized_text_terms(paper):
     text = unicodedata.normalize("NFD", paper["title"] + " " + (paper.get("abstract") or ""))
     text = "".join(char for char in text if not unicodedata.category(char).startswith("M")).lower()
     text = "".join(char if unicodedata.category(char)[0] in "LN" else " " for char in text)
-    terms = text.split()
+    return text.split()
+
+
+def document_length(paper):
+    return len(_normalized_text_terms(paper))
+
+
+def search_terms(paper):
+    terms = _normalized_text_terms(paper)
     frequency = Counter(stemmer(term) if re.fullmatch(r"[a-z0-9]+", term) else term for term in terms)
     for token in re.findall(r"[a-z0-9]+", normalized_title(paper["title"])):
         frequency[stemmer(token)] += 7

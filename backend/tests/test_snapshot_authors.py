@@ -30,9 +30,9 @@ def test_export_indexes_all_authors_and_new_reader_is_fully_validated(
     author_snapshot, tmp_path
 ):
     manifest, catalog, pid = author_snapshot
-    assert catalog['reader']['version'] == 10
+    assert catalog['reader']['version'] == 12
     descriptor = load_reader_descriptor(tmp_path, catalog)
-    assert descriptor['version'] == 9 and descriptor['search']['version'] == 5
+    assert descriptor['version'] == 11 and descriptor['search']['version'] == 6
     pointer = descriptor['search']['authors']
     assert set(pointer) == {'version', 'bucket_chars', 'index'}
     assert pointer['index']['path'].startswith('authors-')
@@ -52,12 +52,18 @@ def test_export_indexes_all_authors_and_new_reader_is_fully_validated(
     assert any(entry['path'].startswith('author-') for entry in reader_entries(catalog, tmp_path))
     lookup_descriptors = None
     if descriptor['search'].get('lookup'):
-        from app.services.snapshot_descriptor import decode_lookup_descriptor
+        from app.services.snapshot_descriptor import decode_lookup_descriptor, decode_lookup_v2_descriptor
 
-        lookup_descriptors = {}
-        for prefix, entry in descriptor['search']['lookup']['parts'].items():
+        lookup = descriptor['search']['lookup']
+        if lookup.get('version') == 2:
+            entry = lookup['index']
             _, raw = read_compressed_asset(tmp_path, entry)
-            lookup_descriptors[prefix] = decode_lookup_descriptor(raw, prefix, entry, manifest['paper_count'])
+            lookup_descriptors = decode_lookup_v2_descriptor(raw, entry, manifest['paper_count'])
+        else:
+            lookup_descriptors = {}
+            for prefix, entry in lookup['parts'].items():
+                _, raw = read_compressed_asset(tmp_path, entry)
+                lookup_descriptors[prefix] = decode_lookup_descriptor(raw, prefix, entry, manifest['paper_count'])
     assert reader_entries(catalog, tmp_path) == reader_entries(
         catalog, descriptor=descriptor, author_descriptor=authors, lookup_descriptors=lookup_descriptors)
     assert validate_snapshot(tmp_path) == manifest

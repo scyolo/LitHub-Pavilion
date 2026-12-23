@@ -91,6 +91,7 @@ export const api = {
   getSnapshotState,
   subscribeSnapshot,
   refreshSnapshot: () => api.isSnapshot ? snapshotCall("refresh") : Promise.resolve(false),
+  warmSearch: () => api.isSnapshot ? snapshotCall("warmSearch") : Promise.resolve(false),
   checkConnection: () => {
     if (mode !== "auto") return Promise.resolve(dataState.source === "api");
     if (!checking) checking = (async () => {

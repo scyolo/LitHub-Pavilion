@@ -139,3 +139,62 @@ def test_companion_rejects_dictionary_mismatch_before_emitting(corpus, tmp_path)
     ranking = build_ranking_assets(tmp_path, corpus, emit, version=2)
     with pytest.raises(ValueError, match="dictionaries"):
         build_search_assets(tmp_path, corpus, emit, version=5, ranking={**ranking, "venues": ["B", "A"]})
+
+
+def decode_sparse_postings(groups, doc_lengths):
+    rows = []
+    for token, id_deltas, freqs, title_idx_deltas, title_pos in groups:
+        title_map = {}
+        idx = -1
+        for delta, pos in zip(title_idx_deltas, title_pos, strict=True):
+            idx += delta
+            title_map[idx] = [pos] if isinstance(pos, int) else pos
+        pid = 0
+        for i, (delta, freq) in enumerate(zip(id_deltas, freqs, strict=True)):
+            pid += delta
+            rows.append([token, pid, freq, doc_lengths[pid], title_map.get(i, [])])
+    return rows
+
+
+def test_ranking_v3_and_sparse_search_v6_preserve_exact_rows_and_exclude_direct_duplicates(corpus, tmp_path):
+    from app.services.snapshot_descriptor import decode_lookup_v2_descriptor, detach_search_lookup
+
+    emit, files = collector()
+    old = build_search_assets(tmp_path, corpus, emit, version=4)
+    old_rows = sorted(row for parts in old["terms"].values() for entry in parts
+                      for row in json.loads(files[entry["path"]]))
+
+    doc_lengths = {}
+    v6 = build_search_assets(tmp_path, corpus, emit, version=6, doc_lengths_out=doc_lengths, min_direct_df=2)
+    assert "metadata" not in v6
+    assert "hints" not in v6
+    assert set(v6["direct"]) == {"model"}
+    bucket_tokens = {
+        group[0]
+        for parts in v6["terms"].values()
+        for entry in parts
+        for group in json.loads(files[entry["path"]])
+    }
+    assert "model" not in bucket_tokens
+    r3 = build_ranking_assets(tmp_path, corpus, emit, version=3, doc_lengths=doc_lengths)
+    assert r3["version"] == 3
+    cols = json.loads(files[r3["parts"][0]["path"]])
+    assert len(cols) == 9
+    assert cols[6] == [3, 2]  # bitmask for ["agent", "llm"] -> 0b11 and 0b10
+    assert cols[7] == [0, 3]  # (pdf_idx << 1) | access
+    assert cols[8] == [doc_lengths[11], doc_lengths[23]]
+
+    reconstructed = []
+    for parts in [*v6["terms"].values(), *v6["direct"].values()]:
+        for entry in parts:
+            reconstructed.extend(decode_sparse_postings(json.loads(files[entry["path"]]), doc_lengths))
+    assert sorted(reconstructed) == old_rows
+
+    detached = detach_search_lookup({"version": 11, "paper_count": 2, "search": v6}, corpus, emit)
+    lookup = detached["search"]["lookup"]
+    assert lookup["version"] == 2
+    assert detached["search"]["terms"] == {} and detached["search"]["titles"] == {}
+    decoded = decode_lookup_v2_descriptor(files[lookup["index"]["path"]], lookup["index"], 2)
+    assert decoded["direct"] == v6["direct"]
+    assert decoded["terms"] == v6["terms"]
+    assert decoded["titles"] == v6["titles"]

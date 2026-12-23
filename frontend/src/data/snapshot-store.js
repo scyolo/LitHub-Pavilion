@@ -60,14 +60,14 @@ export function createSnapshotStore({ baseUrl, fetcher = globalThis.fetch.bind(g
   function update(values) { state = { ...state, ...values }; onState(state); }
   async function preloadedReader(manifest,catalog,text) {
     if(text===undefined)return null;
-    if(typeof text!=='string'||catalog.reader?.version!==10)throw invalid();
+    if(typeof text!=='string'||![10,12].includes(catalog.reader?.version))throw invalid();
     const pointer=catalog.reader.index;
     if(catalog.reader.paper_count!==manifest.paper_count||!pointer||pointer.count!==manifest.paper_count
       ||!/^[0-9a-f]{64}$/.test(pointer.sha256)||pointer.path!==`reader-${pointer.sha256}.json.gz`)throw invalid();
     const bytes=new TextEncoder().encode(text);if(bytes.byteLength>MAX_FILE_BYTES)throw invalid();
     await verifyDigest(bytes,catalog.reader.index.sha256);
     let descriptor;try{descriptor=unpackDescriptor(JSON.parse(text));}catch{throw invalid();}
-    if(descriptor.version!==9||descriptor.paper_count!==manifest.paper_count)throw invalid();
+    if(descriptor.version!==catalog.reader.version-1||descriptor.paper_count!==manifest.paper_count)throw invalid();
     return createLazyReader({manifest,catalog:{...catalog,reader:descriptor},download,
       onProgress:progress=>{if(active?.manifest.revision===manifest.revision)update(progress);}});
   }
@@ -246,6 +246,10 @@ export function createSnapshotStore({ baseUrl, fetcher = globalThis.fetch.bind(g
     const lightweight = ["dashboard", "latest", "directions", "venues", "venueTopics", "stats", "crawlLogs", "crawlStatus"].includes(method);
     if (!active) await waitForOperation(ensureActive, signal, onProgress);
     throwIfAborted(signal);
+    if (method === "warmSearch") {
+      if (active.reader?.warmSearch) await active.reader.warmSearch({ signal, onProgress });
+      return true;
+    }
     if (active.reader && ["papers", "paper", "search"].includes(method)) {
       const candidate = active;
       try {

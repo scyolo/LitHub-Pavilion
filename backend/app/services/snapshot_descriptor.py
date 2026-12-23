@@ -2,6 +2,7 @@
 import re
 import copy
 import json
+import unicodedata
 
 
 def pack_descriptor(value):
@@ -42,6 +43,23 @@ def detach_search_lookup(index, manifest, emit):
     if result.get('search', {}).get('lookup') is not None and not any(result['search'].get(key) for key in ('terms','titles')):
         return result
     search = result['search']
+    if search.get('version', 0) >= 6:
+        direct = search.pop('direct', {})
+        compact = lambda mapping: {
+            key: [[part['sha256'], part['count']] for part in entries]
+            for key, entries in sorted(mapping.items())
+            if entries
+        }
+        directory = {
+            'version': 2,
+            'terms': compact(search['terms']),
+            'titles': compact(search['titles']),
+            'direct': compact(direct),
+        }
+        entry = emit('lookup', _json_bytes(directory), manifest['paper_count'])
+        search['lookup'] = {'version': 2, 'index': entry}
+        search['terms'], search['titles'] = {}, {}
+        return result
     sections = {'terms': search['terms'], 'titles': search['titles'],
                 'metadata': search.get('metadata', {}).get('terms', {}),
                 'hints': search.get('hints', {}).get('terms', {})}
@@ -106,3 +124,53 @@ def decode_lookup_descriptor(raw, prefix, entry, paper_count):
                 if set(entry)!= {'path','sha256','count'} or not re.fullmatch('[0-9a-f]{64}',entry['sha256']) or entry['path']!=f"{label}-{entry['sha256']}.json.gz" or type(entry['count']) is not int or entry['count']<1:
                     raise ValueError('Invalid direct token entry')
     return value
+
+
+def decode_lookup_v2_descriptor(raw, entry, paper_count):
+    """Verify one single-file v2 search lookup directory before exposing paths."""
+    if (not isinstance(entry, dict) or set(entry) != {'path', 'sha256', 'count'}
+            or not isinstance(entry['sha256'], str) or not re.fullmatch('[0-9a-f]{64}', entry['sha256'])
+            or entry['path'] != f"lookup-{entry['sha256']}.json.gz"
+            or type(entry['count']) is not int or entry['count'] != paper_count):
+        raise ValueError('Invalid detached lookup entry')
+    value = json.loads(raw)
+    if (not isinstance(value, dict) or set(value) != {'version', 'terms', 'titles', 'direct'}
+            or type(value['version']) is not int or value['version'] != 2):
+        raise ValueError('Invalid detached lookup fields')
+
+    def expand_parts(parts, prefix_name):
+        if not isinstance(parts, list) or not parts or len(parts) > 4096:
+            raise ValueError('Invalid detached lookup scope')
+        expanded = []
+        for part in parts:
+            if (not isinstance(part, list) or len(part) != 2
+                    or not isinstance(part[0], str) or not re.fullmatch('[0-9a-f]{64}', part[0])
+                    or type(part[1]) is not int or part[1] < 1):
+                raise ValueError('Invalid detached lookup asset')
+            expanded.append({'path': f"{prefix_name}-{part[0]}.json.gz", 'sha256': part[0], 'count': part[1]})
+        return expanded
+
+    decoded = {'version': 2}
+    for section, prefix_name, width, limit in [
+        ('terms', 'search', 3, 4096),
+        ('titles', 'titles', 2, 256),
+    ]:
+        buckets = value[section]
+        if not isinstance(buckets, dict) or len(buckets) > limit:
+            raise ValueError('Invalid detached lookup buckets')
+        out = {}
+        for key, parts in buckets.items():
+            if not isinstance(key, str) or not re.fullmatch('[0-9a-f]{' + str(width) + '}', key):
+                raise ValueError('Invalid detached lookup scope')
+            out[key] = expand_parts(parts, prefix_name)
+        decoded[section] = out
+    direct = value['direct']
+    if not isinstance(direct, dict) or len(direct) > 4096:
+        raise ValueError('Invalid direct token lookup')
+    direct_out = {}
+    for token, parts in direct.items():
+        if not isinstance(token, str) or not token or not all(unicodedata.category(ch)[0] in 'LN' for ch in token):
+            raise ValueError('Invalid direct token scope')
+        direct_out[token] = expand_parts(parts, 'search')
+    decoded['direct'] = direct_out
+    return decoded

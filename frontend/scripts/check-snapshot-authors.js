@@ -15,7 +15,7 @@ for(const entry of manifest.chunks) {
   papers.push(...JSON.parse(entry.path.endsWith('.gz')?gunzipSync(bytes):bytes));
 }
 const catalog=JSON.parse(await readFile(new URL(manifest.catalog.path,directory)));
-assert.ok([8,10].includes(catalog.reader.version),'Regenerate the snapshot author index before checking author recall');
+assert.ok([8,10,12].includes(catalog.reader.version),'Regenerate the snapshot author index before checking author recall');
 const cases=[['full-name',{q:'Yoshua Bengio'}],['reversed-name',{q:'BENGIO YOSHUA'}],
   ['wide-name',{q:'Ｙｏｓｈｕａ Ｂｅｎｇｉｏ'}],['common-surname',{q:'Wang'}],
   ['scoped-name',{q:'Yoshua Bengio',year:2025,venue:'NeurIPS'}]];
@@ -33,7 +33,7 @@ for(const [name,params] of cases) {
     &&paper.authors.some(author=>tokens.size&&[...tokens].every(token=>new Set(normalizeAuthorName(author.name).split(' ')).has(token))))
     .sort((a,b)=>publicationSortKey(b).localeCompare(publicationSortKey(a))||b.id-a.id);
   const requests=[];let bytes=0;
-  const store=createSnapshotStore({baseUrl:'https://reader.example/snapshot/',preferBootstrap:catalog.reader.version===10,fetcher:async(url,options)=>{
+  const store=createSnapshotStore({baseUrl:'https://reader.example/snapshot/',preferBootstrap:[10,12].includes(catalog.reader.version),fetcher:async(url,options)=>{
     const asset=new URL(url).pathname.slice('/snapshot/'.length);
     assert.ok(/^(manifest\.json|bootstrap\.json\.gz|(?:catalog|reader|authors|author|ranking|browse)-[0-9a-f]{64}\.json(?:\.gz)?)$/.test(asset),'Unexpected detail/title/keyword asset: '+asset);
     assert.equal(options.credentials,'omit');const content=await readFile(new URL(asset,directory));

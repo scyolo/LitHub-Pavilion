@@ -22,7 +22,11 @@ function startSnapshotClient(mode) {
       order: 'post',
       handler(_, { bundle }) {
         const entry = Object.values(bundle).find(chunk => chunk.type === 'chunk' && chunk.name === 'snapshot-client');
-        return [{ tag: 'script', attrs: { type: 'module', async: true, crossorigin: true, src: base + entry.fileName }, inject: 'head-prepend' }];
+        const worker = Object.values(bundle).find(chunk => chunk.type === 'asset' && /snapshot-worker-.*\.js$/.test(chunk.fileName));
+        return [
+          { tag: 'script', attrs: { type: 'module', async: true, crossorigin: true, src: base + entry.fileName }, inject: 'head-prepend' },
+          ...(worker ? [{ tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, href: base + worker.fileName }, inject: 'head-prepend' }] : []),
+        ];
       },
     },
   };

@@ -18,7 +18,7 @@ from app.services.snapshot_reader import (
     reader_entries, read_compressed_asset, decode_compressed_asset,
     decode_reader_descriptor, decode_author_descriptor,
 )
-from app.services.snapshot_descriptor import decode_lookup_descriptor
+from app.services.snapshot_descriptor import decode_lookup_descriptor, decode_lookup_v2_descriptor
 
 _MARKER = b"lithub-public-snapshot-v1\n"
 _REPOSITORY = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}")
@@ -255,7 +255,7 @@ async def _publish(client, repository, token, manifest, files, *, keep_previous=
                     descriptor = None
                     author_descriptor = None
                     lookup_descriptors = None
-                    if previous_catalog.get("reader", {}).get("version") in (4, 6, 8, 10):
+                    if previous_catalog.get("reader", {}).get("version") in (4, 6, 8, 10, 12):
                         index = previous_catalog["reader"]["index"]
                         old_index = old_files.get(index["path"])
                         if not old_index or old_index.get("type") != "blob" or old_index.get("mode") != "100644":
@@ -265,14 +265,23 @@ async def _publish(client, repository, token, manifest, files, *, keep_previous=
                     previous_descriptor = descriptor or previous_catalog.get("reader", {})
                     lookup = previous_descriptor.get('search', {}).get('lookup')
                     if lookup is not None:
-                        lookup_descriptors = {}
-                        for prefix, index in lookup['parts'].items():
+                        if lookup.get('version') == 2:
+                            index = lookup['index']
                             old_index = old_files.get(index['path'])
                             if not old_index or old_index.get('type') != 'blob' or old_index.get('mode') != '100644':
                                 raise ValueError('Missing previous search lookup')
                             compressed = await blob(old_index['sha'], MAX_FILE_BYTES)
-                            lookup_descriptors[prefix] = decode_lookup_descriptor(
-                                decode_compressed_asset(compressed, index), prefix, index, previous_descriptor['paper_count'])
+                            lookup_descriptors = decode_lookup_v2_descriptor(
+                                decode_compressed_asset(compressed, index), index, previous_descriptor['paper_count'])
+                        else:
+                            lookup_descriptors = {}
+                            for prefix, index in lookup['parts'].items():
+                                old_index = old_files.get(index['path'])
+                                if not old_index or old_index.get('type') != 'blob' or old_index.get('mode') != '100644':
+                                    raise ValueError('Missing previous search lookup')
+                                compressed = await blob(old_index['sha'], MAX_FILE_BYTES)
+                                lookup_descriptors[prefix] = decode_lookup_descriptor(
+                                    decode_compressed_asset(compressed, index), prefix, index, previous_descriptor['paper_count'])
                     authors = previous_descriptor.get("search", {}).get("authors")
                     if authors is not None:
                         index = authors["index"]

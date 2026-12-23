@@ -10,7 +10,7 @@ def write_snapshot_bootstrap(directory, manifest):
     value={'manifest':manifest,'catalog_text':raw.decode('utf-8')}
     import json
     catalog=json.loads(raw)
-    if catalog.get('reader',{}).get('version')==10:
+    if catalog.get('reader',{}).get('version') in (10, 12):
         from app.services.snapshot_reader import read_compressed_asset
         _,reader=read_compressed_asset(directory,catalog['reader']['index'])
         value['reader_text']=reader.decode('utf-8')

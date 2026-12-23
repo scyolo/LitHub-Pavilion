@@ -3,20 +3,88 @@ import { stemmer } from "stemmer";
 import { expandTokens, prepareVocabulary } from "./fuzzy-terms.js";
 import { normalizedTitle, parseParams, queryTokens, readerError } from "./snapshot-engine.js";
 import { queryTopic } from "./query-aliases.js";
-import { createConferenceScope } from './conference-scope.js';
+import { createConferenceScope, includesAssociated } from './conference-scope.js';
 import { acceptedTitleParams, attachAcceptedReferences } from './accepted-publications.js';
 import { authorTokens, normalizeAuthorName, compareAuthorNames } from './author-search.js';
-import { decodeRankingColumns, decodePostingGroups } from './compact-index.js';
+import { decodeRankingColumns, decodeRankingV3, decodePostingGroups, decodeSparsePostingGroups } from './compact-index.js';
 import { hasChinese, localizedTitleKey, resolveResearchQuery, researchTokenGroups, researchMetadata } from './research-query.js';
 
 const invalid = () => readerError("分页索引校验失败，请重新发布快照", 503, "INVALID_SNAPSHOT");
 
+function binarySearchTyped(values, target) {
+  let lo = 0, hi = values.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >>> 1;
+    const value = values[mid];
+    if (value === target) return mid;
+    if (value < target) lo = mid + 1;
+    else hi = mid - 1;
+  }
+  return -1;
+}
+
+function gallopAdvance(values, start, target) {
+  const len = values.length;
+  if (start >= len || values[start] >= target) return start;
+  let step = 1, hi = start + 1;
+  while (hi < len && values[hi] < target) {
+    start = hi;
+    step <<= 1;
+    hi = start + step;
+  }
+  if (hi > len) hi = len;
+  let lo = start + 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (values[mid] < target) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+function mergeTwoPostings(a, b) {
+  const la = a.ids.length, lb = b.ids.length;
+  if (!la) return b;
+  if (!lb) return a;
+  const maxId = Math.max(a.ids[la - 1], b.ids[lb - 1]);
+  const ids = maxId <= 0xffffffff ? new Uint32Array(la + lb) : new Float64Array(la + lb);
+  const freqs = new Uint32Array(la + lb);
+  let i = 0, j = 0, k = 0;
+  while (i < la && j < lb) {
+    const ia = a.ids[i], ib = b.ids[j];
+    if (ia < ib) { ids[k] = ia; freqs[k] = a.freqs[i]; i++; k++; }
+    else if (ib < ia) { ids[k] = ib; freqs[k] = b.freqs[j]; j++; k++; }
+    else { ids[k] = ia; freqs[k] = a.freqs[i] > b.freqs[j] ? a.freqs[i] : b.freqs[j]; i++; j++; k++; }
+  }
+  while (i < la) { ids[k] = a.ids[i]; freqs[k] = a.freqs[i]; i++; k++; }
+  while (j < lb) { ids[k] = b.ids[j]; freqs[k] = b.freqs[j]; j++; k++; }
+  return { ids: ids.subarray(0, k), freqs: freqs.subarray(0, k) };
+}
+
+function mergePostingList(list) {
+  const nonEmpty = list.filter(item => item && item.ids.length);
+  if (!nonEmpty.length) return { ids: new Uint32Array(0), freqs: new Uint32Array(0) };
+  if (nonEmpty.length === 1) return nonEmpty[0];
+  const queue = nonEmpty.slice().sort((a, b) => a.ids.length - b.ids.length);
+  while (queue.length > 1) {
+    const merged = mergeTwoPostings(queue.shift(), queue.shift());
+    let pos = 0;
+    while (pos < queue.length && queue[pos].ids.length < merged.ids.length) pos++;
+    queue.splice(pos, 0, merged);
+  }
+  return queue[0];
+}
+
+function looksLikeFullChineseTitle(q) {
+  return typeof q === 'string' && (q.includes('：') || q.includes(':') || q.length > 36);
+}
+
 // Search postings supply global DF/TF and title positions. Filtering/sorting
 // needs only compact numeric rows, never every candidate's display card.
-export function createRankedReader({ descriptor, manifest, catalog, batches, cardBatches = batches, cards, chunk, bucket, selectedEntries, downloadAuthorDirectory,lookupEntries, publishedPages, publishedCards }) {
+export function createRankedReader({ descriptor, manifest, catalog, batches, cardBatches = batches, cards, chunk, bucket, selectedEntries, downloadAuthorDirectory, lookupEntries, warmLookup, publishedPages, publishedCards }) {
   const ranking = descriptor.ranking, venues = new Map(catalog.venues.map(v => [v.abbr, v]));
   const conferenceScope = createConferenceScope(catalog);
-  if (![1,2].includes(ranking?.version) || !Array.isArray(ranking.parts) || ranking.parts.length > 4096
+  if (![1,2,3].includes(ranking?.version) || !Array.isArray(ranking.parts) || ranking.parts.length > 4096
       || ranking.parts.reduce((s, p) => s + p.count, 0) !== manifest.paper_count
       || !Array.isArray(ranking.venues) || ranking.venues.some(v => !venues.has(v))
       || !Array.isArray(ranking.directions) || ranking.directions.some(d => typeof d !== 'string')
@@ -32,6 +100,147 @@ export function createRankedReader({ descriptor, manifest, catalog, batches, car
   const authorDirectory = createSharedTasks({ maxCached: 1 });
   const candidateRanks = createSharedTasks({ maxCached: 4 });
   const cardHints = createSharedTasks({maxCached:4});
+  const rankingV3All = createSharedTasks({ maxCached: 1 });
+  const isV3Ranking = ranking.version === 3;
+  const isV6Search = descriptor.search.version >= 6;
+
+  function loadRankingV3Part(part, context) {
+    return rankParts.run(part.path, async shared => {
+      const cols = await chunk(part, shared, 'ranking');
+      return decodeRankingV3(cols, part.count, {
+        venueCount: ranking.venues.length,
+        directionCount: ranking.directions.length,
+        pdfStatusCount: ranking.pdf_statuses.length,
+        minId: part.min_id,
+        maxId: part.max_id,
+      });
+    }, context);
+  }
+
+  function loadAllRankingV3(context) {
+    return rankingV3All.run('all', async shared => {
+      const parts = await Promise.all(ranking.parts.map(part => loadRankingV3Part(part, shared)));
+      const sortedParts = parts.slice().sort((a, b) => a.minId - b.minId);
+      const disjoint = sortedParts.every((part, i) => !i || part.minId > sortedParts[i - 1].maxId);
+      if (!disjoint) {
+        const seen = new Set();
+        for (const part of sortedParts) {
+          for (let i = 0; i < part.count; i++) {
+            const id = part.ids[i];
+            if (seen.has(id)) throw invalid();
+            seen.add(id);
+          }
+        }
+      }
+      function locate(id) {
+        for (let p = 0; p < sortedParts.length; p++) {
+          const part = sortedParts[p];
+          if (id < part.minId || id > part.maxId) continue;
+          const slot = part.idToSlot ? part.idToSlot[id - part.minId] : binarySearchTyped(part.ids, id);
+          if (slot >= 0) return [part, slot];
+        }
+        return null;
+      }
+      function docLength(id) {
+        const found = locate(id);
+        if (!found) throw invalid();
+        return found[0].docLen[found[1]];
+      }
+      return { parts: sortedParts, locate, docLength };
+    }, context);
+  }
+
+  function compileFilterV3(filters) {
+    const year = filters.year ? Number(filters.year) : 0;
+    const pdfIdx = filters.pdf_status ? ranking.pdf_statuses.indexOf(filters.pdf_status) : -1;
+    if (filters.pdf_status && pdfIdx < 0) return { impossible: true };
+    const accessBit = filters.access === 'oa' ? 1 : filters.access ? 0 : -1;
+    const useAssociated = Boolean(includesAssociated(filters) && filters.venue);
+    const venueAllowed = useAssociated ? null : Uint8Array.from(ranking.venues, abbr => Number(conferenceScope.matches(0, abbr, filters)));
+    if (venueAllowed && !venueAllowed.some(Boolean)) return { impossible: true };
+    const useBitmask = ranking.directions.length <= 30;
+    let dirMaskNeeded = 0, dirSet = null;
+    if (filters.directions.length) {
+      const indices = filters.directions.map(code => ranking.directions.indexOf(code)).filter(i => i >= 0);
+      if (!indices.length) return { impossible: true };
+      if (useBitmask) { for (const i of indices) dirMaskNeeded |= (1 << i); }
+      else dirSet = new Set(indices);
+    }
+    let topicIdx = -1, topicBit = 0;
+    if (filters.queryTopic) {
+      topicIdx = ranking.directions.indexOf(filters.queryTopic);
+      if (topicIdx < 0) return { impossible: true };
+      if (useBitmask) topicBit = 1 << topicIdx;
+    }
+    return {
+      impossible: false, year, pdfIdx, accessBit, venueAllowed,
+      dirMaskNeeded, dirSet, topicIdx, topicBit,
+      check(part, slot) {
+        if (year && part.years[slot] !== year) return false;
+        if (pdfIdx >= 0 && (part.flags[slot] >> 1) !== pdfIdx) return false;
+        if (accessBit >= 0 && (part.flags[slot] & 1) !== accessBit) return false;
+        if (dirMaskNeeded) {
+          if ((part.dirMask[slot] & dirMaskNeeded) === 0) return false;
+        } else if (dirSet) {
+          if (!part.dirLists[slot].some(d => dirSet.has(d))) return false;
+        }
+        if (topicIdx >= 0) {
+          if (topicBit) { if ((part.dirMask[slot] & topicBit) === 0) return false; }
+          else if (!part.dirLists[slot].includes(topicIdx)) return false;
+        }
+        if (venueAllowed) return venueAllowed[part.venues[slot]] === 1;
+        return conferenceScope.matches(part.ids[slot], ranking.venues[part.venues[slot]], filters);
+      },
+    };
+  }
+
+  function filterAndSortV3(store, ids, filters, prepared) {
+    const compiled = compileFilterV3(filters);
+    if (compiled.impossible) return [];
+    const sortMode = filters.sort;
+    const isRelevance = sortMode === 'relevance';
+    const matchedIds = [], matchedKeys = [], matchedPrio = [];
+    const keyField = sortMode === 'publication_desc' ? 'pubs'
+      : sortMode === 'created_desc' ? 'created'
+      : sortMode === 'year_desc' ? 'years'
+      : sortMode === 'citation_desc' ? 'citations' : null;
+    if (ids) {
+      for (const id of ids) {
+        const found = store.locate(id);
+        if (!found) throw invalid();
+        const [part, slot] = found;
+        if (!compiled.check(part, slot)) continue;
+        matchedIds.push(id);
+        if (isRelevance) {
+          matchedPrio.push(prepared.priorities.get(id));
+          matchedKeys.push(prepared.scores.get(id));
+        } else {
+          matchedKeys.push(part[keyField][slot]);
+        }
+      }
+    } else {
+      for (const part of store.parts) {
+        const keyCol = part[keyField];
+        for (let slot = 0; slot < part.count; slot++) {
+          if (!compiled.check(part, slot)) continue;
+          matchedIds.push(part.ids[slot]);
+          matchedKeys.push(keyCol[slot]);
+        }
+      }
+    }
+    const count = matchedIds.length;
+    if (count <= 1) return matchedIds;
+    const order = new Array(count);
+    for (let i = 0; i < count; i++) order[i] = i;
+    if (isRelevance) {
+      order.sort((a, b) => (matchedPrio[a] - matchedPrio[b]) || (matchedKeys[a] - matchedKeys[b]) || (matchedIds[b] - matchedIds[a]));
+    } else {
+      order.sort((a, b) => (matchedKeys[b] - matchedKeys[a]) || (matchedIds[b] - matchedIds[a]));
+    }
+    const result = new Array(count);
+    for (let i = 0; i < count; i++) result[i] = matchedIds[order[i]];
+    return result;
+  }
   async function hintedCards(prepared,context) {
     const terms=prepared?.anchorTerms;
     if(!descriptor.search.hints||!terms?.length||!prepared.ids.size)return new Map();
@@ -283,10 +492,171 @@ export function createRankedReader({ descriptor, manifest, catalog, batches, car
     } else {
       rows = await postings;
     }
-    if (descriptor.search.version >= 5) rows = decodePostingGroups(rows);
+    if (descriptor.search.version >= 5) rows = decodePostingGroups(rows, new Set(expanded));
     return { tokenGroups, expanded, rows };
   }
+  async function termPostingsV6(tokens, fuzzy, title, context, research) {
+    let tokenGroups = research ? researchTokenGroups(research) : tokens.map(t => [t]);
+    if (fuzzy && tokens.length && !hasChinese(title)) {
+      const terms = await vocabulary.run("terms", async shared => {
+        const rows = await batches(descriptor.search.vocabulary, shared);
+        if (rows[0]?.[0] !== '$vocab' && rows.some(row => !Array.isArray(row) || row.length !== 2 || !/^[a-z0-9]+$/.test(row[0])
+            || !Number.isSafeInteger(row[1]) || row[1] < 1)) throw invalid();
+        try { return prepareVocabulary(rows); } catch { throw invalid(); }
+      }, context);
+      tokenGroups = expandTokens(tokens, terms, 4, title.match(/[a-z0-9]+/g) || []);
+    }
+    const expanded = [...new Set(tokenGroups.flat())];
+    if (!expanded.length) return { tokenGroups, expanded, postings: new Map() };
+    const rawGroups = await batches(await lookupEntries('terms', expanded, context), context);
+    const postings = decodeSparsePostingGroups(rawGroups, new Set(expanded));
+    return { tokenGroups, expanded, postings };
+  }
+  async function prepareV6(params, fuzzy, context) {
+    const title = localizedTitleKey(params.q);
+    const mode = params.match || 'auto';
+    const chinese = hasChinese(params.q);
+    if (mode === 'exact') {
+      const [ids] = await Promise.all([titleMatches(title, context), loadAllRankingV3(context)]);
+      const scores = new Map([...ids].map(id => [id, 0]));
+      return { ids, scores, priorities: scores, expansions: [], mode: 'exact' };
+    }
+    let research = null, tokens = [], tokenError = null, checkExactFirst = false;
+    if (chinese && mode === 'auto') {
+      if (looksLikeFullChineseTitle(params.q)) {
+        checkExactFirst = true;
+      } else {
+        try {
+          research = resolveResearchQuery(params.q, mode);
+          tokens = research ? [...new Set(researchTokenGroups(research).flat())] : queryTokens(params.q);
+        } catch {
+          checkExactFirst = true;
+        }
+      }
+    }
+    if (checkExactFirst) {
+      const ids = await titleMatches(title, context);
+      if (ids.size) {
+        await loadAllRankingV3(context);
+        const scores = new Map([...ids].map(id => [id, 0]));
+        return { ids, scores, priorities: scores, expansions: [], mode: 'exact' };
+      }
+      research = resolveResearchQuery(params.q, mode);
+      try { tokens = research ? [...new Set(researchTokenGroups(research).flat())] : queryTokens(params.q); }
+      catch (error) { tokenError = error; tokens = []; }
+      const [{ tokenGroups, postings }, rankingStore] = await Promise.all([
+        termPostingsV6(tokens, fuzzy, title, context, research),
+        loadAllRankingV3(context),
+      ]);
+      if (tokenError) tokens = queryTokens(params.q, false);
+      return scoreV6({ exact: ids, tokenGroups, postings, rankingStore, tokens, title, fuzzy, research });
+    }
+    if (!chinese || mode !== 'auto') {
+      research = resolveResearchQuery(params.q, mode);
+      try { tokens = research ? [...new Set(researchTokenGroups(research).flat())] : queryTokens(params.q); }
+      catch (error) { tokenError = error; tokens = []; }
+    }
+    const [exact, { tokenGroups, postings }, rankingStore] = await Promise.all([
+      titleMatches(title, context),
+      termPostingsV6(tokens, fuzzy, title, context, research),
+      loadAllRankingV3(context),
+    ]);
+    if (chinese && mode === 'auto' && exact.size) {
+      const scores = new Map([...exact].map(id => [id, 0]));
+      return { ids: exact, scores, priorities: scores, expansions: [], mode: 'exact' };
+    }
+    if (tokenError) {
+      const allowExactFallback = exact.size > 0 && (!chinese || mode === 'auto');
+      tokens = queryTokens(params.q, allowExactFallback);
+    }
+    return scoreV6({ exact, tokenGroups, postings, rankingStore, tokens, title, fuzzy, research });
+  }
+  function scoreV6({ exact, tokenGroups, postings, rankingStore, tokens, title, fuzzy, research }) {
+    const empty = { ids: new Uint32Array(0), freqs: new Uint32Array(0), titleIds: new Uint32Array(0), titlePos: [] };
+    const hasTitle = (token, id) => {
+      const p = postings.get(token);
+      return Boolean(p && p.titleIds.length && binarySearchTyped(p.titleIds, id) >= 0);
+    };
+    const hasDoc = (token, id) => {
+      const p = postings.get(token);
+      return Boolean(p && p.ids.length && binarySearchTyped(p.ids, id) >= 0);
+    };
+    const titlePositionsOf = (token, id) => {
+      const p = postings.get(token);
+      if (!p || !p.titleIds.length) return null;
+      const idx = binarySearchTyped(p.titleIds, id);
+      if (idx < 0) return null;
+      const value = p.titlePos[idx];
+      return typeof value === 'number' ? [value] : value;
+    };
+    const hasTitlePosition = (token, id, expectedPos) => {
+      const p = postings.get(token);
+      if (!p || !p.titleIds.length) return false;
+      const idx = binarySearchTyped(p.titleIds, id);
+      if (idx < 0) return false;
+      const value = p.titlePos[idx];
+      return typeof value === 'number' ? value === expectedPos : value.includes(expectedPos);
+    };
+    const groups = tokenGroups.map(terms => {
+      if (terms.length === 1) return postings.get(terms[0]) || empty;
+      return mergePostingList(terms.map(t => postings.get(t)));
+    }).sort((a, b) => a.ids.length - b.ids.length);
+    const idfs = groups.map(group => Math.max(1e-6, Math.log((manifest.paper_count - group.ids.length + 0.5) / (group.ids.length + 0.5))));
+    const phrase = (title.match(/[a-z0-9]+/g) || []).map(t => stemmer(t));
+    const ids = new Set(exact);
+    const scores = new Map(), priorities = new Map();
+    if (groups.length && groups[0].ids.length) {
+      const base = groups[0];
+      const baseIds = base.ids, baseFreqs = base.freqs;
+      const gCount = groups.length;
+      const cursors = new Uint32Array(gCount);
+      const matchedFreqs = new Uint32Array(gCount);
+      const avgLen = descriptor.search.average_length;
+      for (let i = 0; i < baseIds.length; i++) {
+        const id = baseIds[i];
+        matchedFreqs[0] = baseFreqs[i];
+        let ok = true;
+        for (let g = 1; g < gCount; g++) {
+          const arr = groups[g].ids;
+          const pos = gallopAdvance(arr, cursors[g], id);
+          cursors[g] = pos;
+          if (pos >= arr.length || arr[pos] !== id) { ok = false; break; }
+          matchedFreqs[g] = groups[g].freqs[pos];
+        }
+        if (!ok) continue;
+        const docLen = rankingStore.docLength(id);
+        const normalization = 1.2 * (0.25 + 0.75 * docLen / avgLen);
+        let score = 0;
+        for (let g = 0; g < gCount; g++) {
+          const f = matchedFreqs[g];
+          score -= idfs[g] * f * 2.2 / (f + normalization);
+        }
+        ids.add(id);
+        if (research) {
+          const allGroupsInTitle = tokenGroups.every(terms => terms.some(term => hasTitle(term, id)));
+          const anyGroupInTitle = allGroupsInTitle || tokenGroups.some(terms => terms.some(term => hasTitle(term, id)));
+          priorities.set(id, exact.has(id) ? 0 : allGroupsInTitle ? 1 : anyGroupInTitle ? 2 : 3);
+        } else {
+          const positions = titlePositionsOf(phrase[0], id);
+          const phraseMatch = positions !== null && (phrase.length === 1
+            ? positions.length > 0
+            : positions.some(start => phrase.every((token, offset) => hasTitlePosition(token, id, start + offset))));
+          priorities.set(id, exact.has(id) ? 0 : phraseMatch ? 1
+            : tokens.every(token => hasTitle(token, id)) ? 2
+            : tokens.every(token => hasDoc(token, id)) ? 3 : 4);
+        }
+        scores.set(id, score);
+      }
+    }
+    for (const id of exact) { if (!scores.has(id)) scores.set(id, 0); priorities.set(id, 0); }
+    return {
+      ids, scores, priorities, exactIds: exact, research,
+      mode: research ? 'research' : fuzzy ? 'fuzzy' : 'keywords',
+      expansions: fuzzy ? tokenGroups.map((terms, i) => ({ token: tokens[i], alternatives: terms.slice(1) })).filter(r => r.alternatives.length) : [],
+    };
+  }
   async function prepare(params, fuzzy, context) {
+    if (isV6Search && isV3Ranking) return prepareV6(params, fuzzy, context);
     const title = localizedTitleKey(params.q);
     const exactPromise = titleMatches(title, context);
     if (params.match === 'exact' || (hasChinese(params.q) && (params.match || 'auto') === 'auto')) {
@@ -409,7 +779,15 @@ export function createRankedReader({ descriptor, manifest, catalog, batches, car
       return card;
     });
   }
-  return {async call(method, params={}, context={}){
+  return {
+    async warmSearch(context = {}) {
+      if (!isV3Ranking) return;
+      await Promise.all([
+        warmLookup ? warmLookup(context) : Promise.resolve(),
+        loadAllRankingV3(context),
+      ]);
+    },
+    async call(method, params={}, context={}){
     throwIfAborted(context.signal);
     if (method === 'search') params = acceptedTitleParams(catalog, params);
     const isSearch=method==='search',filters=parseParams(params,isSearch),mode=params.match||'auto';
@@ -425,6 +803,27 @@ export function createRankedReader({ descriptor, manifest, catalog, batches, car
       return { total: initial.total, page: pageNumber, size: pageSize, items };
     }
     const key = JSON.stringify([method, mode, scope]);
+    if (isV3Ranking) {
+      const { ids: orderedIds, prepared } = await ordered.run(key, async shared => {
+        let prepared, rankingStore;
+        if (authorSearch) [prepared, rankingStore] = await Promise.all([authorMatches(params.q, shared), loadAllRankingV3(shared)]);
+        else if (selectedTopic) { prepared = { mode: 'topic', expansions: [] }; rankingStore = await loadAllRankingV3(shared); }
+        else if (isSearch) { prepared = await query(params, mode === 'fuzzy', shared); rankingStore = await loadAllRankingV3(shared); }
+        else { prepared = null; rankingStore = await loadAllRankingV3(shared); }
+        let matched = filterAndSortV3(rankingStore, prepared?.ids, filters, prepared);
+        if (isSearch && !selectedTopic && !authorSearch && mode === 'auto' && !prepared.research && !hasChinese(params.q) && !matched.length) {
+          prepared = await query(params, true, shared);
+          matched = filterAndSortV3(rankingStore, prepared?.ids, filters, prepared);
+        }
+        return { ids: matched, prepared };
+      }, context);
+      throwIfAborted(context.signal);
+      const pageIds = orderedIds.slice(offset, end);
+      const loaded = await pageCards(pageIds, new Map(), context);
+      const items = isSearch ? loaded.map(card => ({ ...card, score: selectedTopic || authorSearch ? 0 : Number(prepared.scores.get(card.id).toFixed(4)), ...(authorSearch ? { matched_authors: prepared.namesById.get(card.id) } : {}) })) : loaded;
+      const result = { total: orderedIds.length, page: filters.page, size: filters.size, ...(isSearch ? { match_mode: prepared.mode, query_expansions: prepared.expansions, ...researchMetadata(prepared.research) } : {}), ...(authorSearch ? { effective_sort: filters.sort } : {}), ...(selectedTopic ? { query_topic: { code: selectedTopic.code, name: selectedTopic.name }, effective_sort: filters.sort } : {}), items };
+      return attachAcceptedReferences(catalog, result, isSearch ? params.q : '', params);
+    }
     const { rows, prepared, hints } = await ordered.run(key, async shared => {
       let prepared=authorSearch ? await authorMatches(params.q, shared) : selectedTopic?{mode:'topic',expansions:[]}:isSearch?await query(params,mode==='fuzzy',shared):null;
       let rows,hints;

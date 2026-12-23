@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { api } from "../api.js";
 import { shouldRetryRead } from "../data/retry-policy.js";
@@ -23,6 +23,11 @@ export default function PaperList() {
   const context = contextQuery.data;
   const isSearch = Boolean(filters.q.trim());
   const isAuthorSearch = filters.match === 'author';
+  useEffect(() => {
+    if (!api.isSnapshot || isSearch) return;
+    const timer = setTimeout(() => { api.warmSearch?.().catch?.(() => {}); }, 250);
+    return () => clearTimeout(timer);
+  }, [isSearch]);
   const requestParams = filteredParams({ ...filters, sort: !isSearch && filters.sort === "relevance" ? "publication_desc" : filters.sort });
   const result = useQuery({
     queryKey: ["papers", requestParams],

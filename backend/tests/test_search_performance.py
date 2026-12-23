@@ -249,3 +249,56 @@ def test_cached_eligibility_uses_current_metadata(db, sample_paper, sample_venue
             setattr(sample_paper, field, value)
     db.commit()
     assert total() == 0
+
+
+def test_fast_unfiltered_relevance_matches_sql_and_invalidates_on_commit_and_rollback(
+    db, session_factory, sample_paper, sample_venue, monkeypatch
+):
+    from app.api.routers import search as search_mod
+
+    extra = Paper(
+        source="manual",
+        title="KV Cache Offloading for LLM Inference",
+        title_zh="面向大语言模型推理的 KV Cache 卸载",
+        title_norm="kv cache offloading for llm inference",
+        abstract="Efficient memory management and speculative decoding for inference.",
+        year=2025,
+        venue_id=sample_venue.id,
+        ccf_level="A",
+        venue_confirmed=1,
+        doi="10.5555/fast-path-kv",
+        official_url="https://doi.org/10.5555/fast-path-kv",
+    )
+    db.add(extra)
+    db.commit()
+
+    queries = [
+        ("decoding", "auto"),
+        ("KV卸载", "auto"),
+        ("语言模型", "auto"),
+    ]
+    sql_expected = {
+        key: search(q=key[0], filters=PaperFilters(), sort="relevance", page=1, size=20, db=db, match=key[1])
+        for key in queries
+    }
+
+    monkeypatch.setattr(search_mod, "_FAST_PATH_MIN_PAPERS", 1)
+    for key in queries:
+        fast = search(q=key[0], filters=PaperFilters(), sort="relevance", page=1, size=20, db=db, match=key[1])
+        assert fast["total"] == sql_expected[key]["total"]
+        assert [(row["id"], row["score"]) for row in fast["items"]] == [
+            (row["id"], row["score"]) for row in sql_expected[key]["items"]
+        ]
+        assert fast["match_mode"] == sql_expected[key]["match_mode"]
+
+    # Uncommitted write + rollback must never poison the cached eligibility set.
+    extra.venue_confirmed = 0
+    assert search(q="KV卸载", filters=PaperFilters(), sort="relevance", page=1, size=20, db=db)["total"] == 0
+    db.rollback()
+    assert search(q="KV卸载", filters=PaperFilters(), sort="relevance", page=1, size=20, db=db)["total"] == 1
+
+    # Cross-connection commit must invalidate via PRAGMA data_version.
+    with session_factory() as writer:
+        writer.connection().exec_driver_sql("UPDATE papers SET venue_confirmed=0 WHERE id=?", (extra.id,))
+        writer.commit()
+    assert search(q="KV卸载", filters=PaperFilters(), sort="relevance", page=1, size=20, db=db)["total"] == 0

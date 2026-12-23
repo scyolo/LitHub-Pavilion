@@ -37,24 +37,32 @@ function checkPublishedPages(pages, catalog, paperCount) {
 export function createLazyReader({ manifest, catalog, download, onProgress = () => {}, publicationOrder = buildOrder }) {
   const descriptor = catalog.reader;
   if (!descriptor || typeof DecompressionStream === "undefined") return null;
-  if ([4, 6, 8, 10].includes(descriptor.version)) {
+  if ([4, 6, 8, 10, 12].includes(descriptor.version)) {
     const entry = descriptor.index;
     if (descriptor.paper_count !== manifest.paper_count || !entry || !/^[0-9a-f]{64}$/.test(entry.sha256) || entry.path !== `reader-${entry.sha256}.json.gz` || entry.count !== manifest.paper_count) throw invalid();
     const loading = createSharedTasks({ maxCached: 1 });
-    return { async call(method, params, context = {}) {
-      const reader = await loading.run("index", async shared => {
-        let { data } = await download(entry.path, entry.sha256, "force-cache", undefined, shared.signal, shared.onProgress);
-        if(descriptor.version===10)data=unpackDescriptor(data);
-        if (data?.version !== descriptor.version - 1 || data.paper_count !== manifest.paper_count) throw invalid();
-        return createLazyReader({ manifest, catalog: { ...catalog, reader: data }, download, onProgress, publicationOrder });
-      }, context);
-      throwIfAborted(context.signal);
-      return reader.call(method, params, context);
-    } };
+    const loadInner = (context = {}) => loading.run("index", async shared => {
+      let { data } = await download(entry.path, entry.sha256, "force-cache", undefined, shared.signal, shared.onProgress);
+      if ([10, 12].includes(descriptor.version)) data = unpackDescriptor(data);
+      if (data?.version !== descriptor.version - 1 || data.paper_count !== manifest.paper_count) throw invalid();
+      return createLazyReader({ manifest, catalog: { ...catalog, reader: data }, download, onProgress, publicationOrder });
+    }, context);
+    return {
+      async call(method, params, context = {}) {
+        const reader = await loadInner(context);
+        throwIfAborted(context.signal);
+        return reader.call(method, params, context);
+      },
+      async warmSearch(context = {}) {
+        const reader = await loadInner(context);
+        throwIfAborted(context.signal);
+        if (reader.warmSearch) await reader.warmSearch(context);
+      },
+    };
   }
 
   const cardFields = descriptor.fields;
-  if (![1, 2, 3, 5, 7, 9].includes(descriptor.version) || descriptor.paper_count !== manifest.paper_count
+  if (![1, 2, 3, 5, 7, 9, 11].includes(descriptor.version) || descriptor.paper_count !== manifest.paper_count
       || ![browseCardFields, browseCardFields.slice(0, -1), legacyBrowseCardFields].some(fields => JSON.stringify(cardFields) === JSON.stringify(fields))
       || !Array.isArray(descriptor.browse) || !Array.isArray(descriptor.details) || descriptor.details.length !== manifest.chunks.length) throw invalid();
   for (const [entries, prefix] of [[descriptor.browse, "browse"], [descriptor.details, "compressed"]]) {
@@ -67,7 +75,8 @@ export function createLazyReader({ manifest, catalog, download, onProgress = () 
   }
   if (descriptor.version >= 2) {
     if (descriptor.version >= 5 && descriptor.search?.bucket_chars !== 3) throw invalid();
-    if (descriptor.search?.version !== (descriptor.version >= 9 ? 5 : descriptor.version >= 7 ? 4 : descriptor.version >= 5 ? 3 : descriptor.version >= 3 ? 2 : 1) || !Number.isFinite(descriptor.search.average_length) || descriptor.search.average_length <= 0) throw invalid();
+    const expectedSearchVersion = descriptor.version >= 11 ? 6 : descriptor.version >= 9 ? 5 : descriptor.version >= 7 ? 4 : descriptor.version >= 5 ? 3 : descriptor.version >= 3 ? 2 : 1;
+    if (descriptor.search?.version !== expectedSearchVersion || !Number.isFinite(descriptor.search.average_length) || descriptor.search.average_length <= 0) throw invalid();
     for (const [section, prefix] of [["terms", "search"], ["titles", "titles"]]) {
       const buckets = descriptor.search[section];
       if (!buckets || typeof buckets !== "object" || Array.isArray(buckets) || Object.keys(buckets).length > (section === "terms" && descriptor.version >= 5 ? 4096 : 256)) throw invalid();
@@ -87,7 +96,13 @@ export function createLazyReader({ manifest, catalog, download, onProgress = () 
     if(direct) {
       if(typeof direct!=='object'||Array.isArray(direct)||Object.keys(direct).length>4096)throw invalid();
       for(const [term,value] of Object.entries(direct)) {
-        if(!/^[\p{L}\p{N}]+$/u.test(term)||!value||typeof value!=='object')throw invalid();
+        if(!/^[\p{L}\p{N}]+$/u.test(term)||!value)throw invalid();
+        if (descriptor.version >= 11) {
+          if (!Array.isArray(value) || !value.length || value.length > 4096) throw invalid();
+          for (const entry of value) if (!/^[0-9a-f]{64}$/.test(entry.sha256) || entry.path !== `search-${entry.sha256}.json.gz` || !Number.isSafeInteger(entry.count) || entry.count < 1) throw invalid();
+          continue;
+        }
+        if (typeof value !== 'object' || Array.isArray(value)) throw invalid();
         for(const [section,entries] of Object.entries(value)) {
           const prefix={terms:'search',metadata:'matchrank',hints:'cardhint'}[section];
           if(!prefix||!Array.isArray(entries)||entries.length>4096)throw invalid();
@@ -97,17 +112,26 @@ export function createLazyReader({ manifest, catalog, download, onProgress = () 
     }
     const lookup=descriptor.search.lookup;
     if(lookup) {
-      if(lookup.version!==1||lookup.bucket_chars!==1||!lookup.parts||typeof lookup.parts!=='object'||Array.isArray(lookup.parts)||Object.keys(lookup.parts).length>16)throw invalid();
-      for(const [key,entry] of Object.entries(lookup.parts))if(!/^[0-9a-f]$/.test(key)||!entry||!/^[0-9a-f]{64}$/.test(entry.sha256)||entry.path!==`lookup-${entry.sha256}.json.gz`||entry.count!==manifest.paper_count)throw invalid();
+      if (lookup.version === 2) {
+        const entry = lookup.index;
+        if (descriptor.version < 11 || Object.keys(lookup).sort().join() !== 'index,version'
+            || !entry || !/^[0-9a-f]{64}$/.test(entry.sha256)
+            || entry.path !== `lookup-${entry.sha256}.json.gz` || entry.count !== manifest.paper_count) throw invalid();
+      } else {
+        if(lookup.version!==1||lookup.bucket_chars!==1||!lookup.parts||typeof lookup.parts!=='object'||Array.isArray(lookup.parts)||Object.keys(lookup.parts).length>16)throw invalid();
+        for(const [key,entry] of Object.entries(lookup.parts))if(!/^[0-9a-f]$/.test(key)||!entry||!/^[0-9a-f]{64}$/.test(entry.sha256)||entry.path!==`lookup-${entry.sha256}.json.gz`||entry.count!==manifest.paper_count)throw invalid();
+      }
     }
     const metadata = descriptor.search.metadata;
-    if (!metadata || metadata.bucket_chars !== 3 || !metadata.terms || typeof metadata.terms !== 'object'
+    if (descriptor.version < 11 || metadata !== undefined) {
+      if (!metadata || metadata.bucket_chars !== 3 || !metadata.terms || typeof metadata.terms !== 'object'
         || Array.isArray(metadata.terms) || Object.keys(metadata.terms).length > 4096) throw invalid();
-    for (const [key, entries] of Object.entries(metadata.terms)) {
-      if (!/^[0-9a-f]{3}$/.test(key) || !Array.isArray(entries) || entries.length > 4096) throw invalid();
-      for (const entry of entries) if (!/^[0-9a-f]{64}$/.test(entry.sha256)
-          || entry.path !== `matchrank-${entry.sha256}.json.gz`
-          || !Number.isSafeInteger(entry.count) || entry.count < 1) throw invalid();
+      for (const [key, entries] of Object.entries(metadata.terms)) {
+        if (!/^[0-9a-f]{3}$/.test(key) || !Array.isArray(entries) || entries.length > 4096) throw invalid();
+        for (const entry of entries) if (!/^[0-9a-f]{64}$/.test(entry.sha256)
+            || entry.path !== `matchrank-${entry.sha256}.json.gz`
+            || !Number.isSafeInteger(entry.count) || entry.count < 1) throw invalid();
+      }
     }
     const hints=descriptor.search.hints;
     if(hints) {
@@ -132,12 +156,47 @@ export function createLazyReader({ manifest, catalog, download, onProgress = () 
   const venues = new Map(catalog.venues.map((venue) => [venue.abbr, venue]));
   const conferenceScope = createConferenceScope(catalog);
   validateAcceptedReferences(catalog.accepted_papers || [], catalog.venues);
-  const cached = createReaderCache(), inflight = createSharedTasks({ concurrency: 16 });
+  const cached = createReaderCache(), inflight = createSharedTasks({ concurrency: 24 });
   const vocabulary = createSharedTasks({ maxCached: 1 });
   const searches = createSharedTasks({ maxCached: 4 });
   const scopedBrowsing = createSharedTasks({ maxCached: 2 });
   const legacySearches = createSharedTasks({ maxCached: 1 });
-  const searchLookups = createSharedTasks({maxCached:16});
+  const searchLookups = createSharedTasks({ maxCached: 16, concurrency: 16 });
+  function lookupDirectoryV2(context) {
+    return searchLookups.run('v2', async shared => {
+      const entry = descriptor.search.lookup.index;
+      const { data } = await download(entry.path, entry.sha256, 'force-cache', undefined, shared.signal, shared.onProgress);
+      if (!data || typeof data !== 'object' || Array.isArray(data)
+          || Object.keys(data).sort().join() !== 'direct,terms,titles,version' || data.version !== 2) throw invalid();
+      const expand = (parts, prefixName) => {
+        if (!Array.isArray(parts) || !parts.length || parts.length > 4096) throw invalid();
+        return parts.map(part => {
+          if (!Array.isArray(part) || part.length !== 2 || typeof part[0] !== 'string'
+              || !/^[0-9a-f]{64}$/.test(part[0]) || !Number.isSafeInteger(part[1]) || part[1] < 1) throw invalid();
+          return { path: `${prefixName}-${part[0]}.json.gz`, sha256: part[0], count: part[1] };
+        });
+      };
+      const out = { version: 2, terms: {}, titles: {}, direct: {} };
+      for (const [kind, prefixName, pattern, limit] of [
+        ['terms', 'search', /^[0-9a-f]{3}$/, 4096],
+        ['titles', 'titles', /^[0-9a-f]{2}$/, 256],
+      ]) {
+        const table = data[kind];
+        if (!table || typeof table !== 'object' || Array.isArray(table) || Object.keys(table).length > limit) throw invalid();
+        for (const [key, parts] of Object.entries(table)) {
+          if (!pattern.test(key)) throw invalid();
+          out[kind][key] = expand(parts, prefixName);
+        }
+      }
+      const direct = data.direct;
+      if (!direct || typeof direct !== 'object' || Array.isArray(direct) || Object.keys(direct).length > 4096) throw invalid();
+      for (const [token, parts] of Object.entries(direct)) {
+        if (!/^[\p{L}\p{N}]+$/u.test(token)) throw invalid();
+        out.direct[token] = expand(parts, 'search');
+      }
+      return out;
+    }, context);
+  }
   function lookupDirectory(prefix, context) {
     return searchLookups.run(prefix, async shared => {
       const entry=descriptor.search.lookup.parts[prefix];if(!entry)return {};
@@ -164,6 +223,36 @@ export function createLazyReader({ manifest, catalog, download, onProgress = () 
   }
   async function lookupEntries(section, tokens, context, directOnly = false) {
     const search = descriptor.search;
+    if (search.version >= 6) {
+      const directory = search.lookup?.version === 2 ? await lookupDirectoryV2(context) : null;
+      const termsTable = directory?.terms ?? search.terms;
+      const titlesTable = directory?.titles ?? search.titles;
+      const directTable = directory?.direct ?? search.direct ?? {};
+      const entries = new Map();
+      const addParts = parts => {
+        for (const part of parts || []) {
+          if (entries.has(part.path) && entries.get(part.path).count !== part.count) throw invalid();
+          entries.set(part.path, part);
+        }
+      };
+      if (section === 'titles') {
+        const keys = await Promise.all(tokens.map(token => bucket(token, 2)));
+        for (const key of new Set(keys)) addParts(titlesTable[key]);
+        return [...entries.values()];
+      }
+      if (section !== 'terms') return [];
+      const missed = [];
+      for (const token of tokens) {
+        const directParts = directTable[token];
+        if (directParts?.length) addParts(directParts);
+        else if (!directOnly) missed.push(token);
+      }
+      if (missed.length) {
+        const keys = await Promise.all(missed.map(token => bucket(token, 3)));
+        for (const key of new Set(keys)) addParts(termsTable[key]);
+      }
+      return [...entries.values()];
+    }
     const keys = await Promise.all(tokens.map(token => bucket(token, section === 'titles' ? 2 : 3)));
     const buckets = new Map(), prefixes = new Set();
     keys.forEach((key, index) => {
@@ -205,7 +294,7 @@ export function createLazyReader({ manifest, catalog, download, onProgress = () 
       return data;
     }, context);
   }
-  async function batches(entries, context = {}, concurrency = descriptor.version >= 9 ? 12 : descriptor.version >= 5 ? 6 : 4) {
+  async function batches(entries, context = {}, concurrency = descriptor.version >= 9 ? 24 : descriptor.version >= 5 ? 6 : 4) {
     throwIfAborted(context.signal);
     let cursor = 0, loaded = 0;
     const result = new Array(entries.length), batch = new AbortController();
@@ -213,7 +302,7 @@ export function createLazyReader({ manifest, catalog, download, onProgress = () 
     context.signal?.addEventListener("abort", abort, { once: true });
     onProgress({ loaded, total: entries.length });
     try {
-      await Promise.all(Array.from({ length: Math.min(16, concurrency, entries.length) }, async () => {
+      await Promise.all(Array.from({ length: Math.min(24, concurrency, entries.length) }, async () => {
         while (cursor < entries.length) {
           throwIfAborted(batch.signal);
           const index = cursor++;
@@ -226,7 +315,7 @@ export function createLazyReader({ manifest, catalog, download, onProgress = () 
     } catch (error) { batch.abort(); throw error; }
     finally { context.signal?.removeEventListener("abort", abort); }
   }
-  const cardBatches = (entries, context = {}) => batches(entries, context, 16);
+  const cardBatches = (entries, context = {}) => batches(entries, context, descriptor.version >= 11 ? 24 : 16);
   function cards(rows) {
     return rows.map((values) => {
       if (!Array.isArray(values) || values.length !== cardFields.length) throw invalid();
@@ -316,8 +405,12 @@ export function createLazyReader({ manifest, catalog, download, onProgress = () 
     ? checkPublishedPages(descriptor.publication_pages, catalog, manifest.paper_count)
     : currentBuild?.pages;
   const publishedCards = new Map(cards((currentBuild?.rows || []).map(row => row.slice(0, cardFields.length))).map(card => [card.id, card]));
-  const ranked = descriptor.version >= 5 ? createRankedReader({ descriptor, manifest, catalog, batches, cardBatches, cards, chunk, bucket, selectedEntries, downloadAuthorDirectory,lookupEntries, publishedPages, publishedCards }) : null;
+  const warmLookup = context => descriptor.search?.lookup?.version === 2 ? lookupDirectoryV2(context) : Promise.resolve();
+  const ranked = descriptor.version >= 5 ? createRankedReader({ descriptor, manifest, catalog, batches, cardBatches, cards, chunk, bucket, selectedEntries, downloadAuthorDirectory, lookupEntries, warmLookup, publishedPages, publishedCards }) : null;
   const api = {
+    async warmSearch(context = {}) {
+      if (ranked?.warmSearch) await ranked.warmSearch(context);
+    },
     async call(method, params = {}, context = {}) {
       throwIfAborted(context.signal);
       if (method === 'search') params = acceptedTitleParams(catalog, params);

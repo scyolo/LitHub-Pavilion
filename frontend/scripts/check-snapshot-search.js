@@ -19,15 +19,44 @@ async function readPaperChunk(entry) {
 }
 assert.ok(catalog.reader?.version >= 2, "Regenerate the snapshot to enable indexed search");
 let descriptor = catalog.reader;
-if ([4, 6, 8, 10].includes(descriptor.version)) {
+if ([4, 6, 8, 10, 12].includes(descriptor.version)) {
   const raw = gunzipSync(await readFile(new URL(descriptor.index.path, directory)));
   assert.equal(createHash("sha256").update(raw).digest("hex"), descriptor.index.sha256);
   descriptor = JSON.parse(raw);
-  if(catalog.reader.version===10)descriptor=unpackDescriptor(descriptor);
+  if([10,12].includes(catalog.reader.version))descriptor=unpackDescriptor(descriptor);
 }
 const lookupAssets=[];
 if(descriptor.search.lookup) {
-  for(const [prefix,entry] of Object.entries(descriptor.search.lookup.parts)) {
+  if(descriptor.search.lookup.version===2) {
+    const entry=descriptor.search.lookup.index;
+    lookupAssets.push(entry);
+    const raw=gunzipSync(await readFile(new URL(entry.path,directory)));
+    assert.equal(createHash('sha256').update(raw).digest('hex'),entry.sha256);
+    const value=JSON.parse(raw);
+    assert.equal(value.version,2);
+    assert.deepEqual(Object.keys(value).sort(),['direct','terms','titles','version']);
+    const expand=(parts,prefixName)=>{
+      assert.ok(Array.isArray(parts)&&parts.length>0&&parts.length<=4096);
+      return parts.map(part=>{
+        assert.ok(Array.isArray(part)&&part.length===2&&/^[0-9a-f]{64}$/.test(part[0])&&Number.isSafeInteger(part[1])&&part[1]>0);
+        return {path:`${prefixName}-${part[0]}.json.gz`,sha256:part[0],count:part[1]};
+      });
+    };
+    for(const [section,width,prefixName] of [['terms',3,'search'],['titles',2,'titles']]) {
+      const buckets=value[section];
+      assert.ok(buckets&&typeof buckets==='object'&&!Array.isArray(buckets));
+      for(const [key,parts] of Object.entries(buckets)) {
+        assert.ok(new RegExp(`^[0-9a-f]{${width}}$`).test(key));
+        descriptor.search[section][key]=expand(parts,prefixName);
+      }
+    }
+    assert.ok(value.direct&&typeof value.direct==='object'&&!Array.isArray(value.direct));
+    descriptor.search.direct??={};
+    for(const [token,parts] of Object.entries(value.direct)) {
+      assert.ok(/^[\p{L}\p{N}]+$/u.test(token));
+      descriptor.search.direct[token]=expand(parts,'search');
+    }
+  } else for(const [prefix,entry] of Object.entries(descriptor.search.lookup.parts)) {
     lookupAssets.push(entry);
     const raw=gunzipSync(await readFile(new URL(entry.path,directory)));
     assert.equal(createHash('sha256').update(raw).digest('hex'),entry.sha256);
@@ -69,10 +98,13 @@ if (descriptor.search.authors) {
   assert.equal(authors.version, 1);
   assert.equal(authors.bucket_chars, 3);
 }
-const assets = [...([4, 6, 8, 10].includes(catalog.reader.version) ? [catalog.reader.index] : []), ...lookupAssets, manifest.catalog, ...manifest.chunks, ...descriptor.browse, ...descriptor.details, ...Object.values(descriptor.search.terms).flat(), ...Object.values(descriptor.search.titles).flat(), ...(descriptor.search.vocabulary || []), ...(descriptor.ranking?.parts || []), ...(authors ? [descriptor.search.authors.index, ...Object.values(authors.terms).flat()] : []), ...Object.values(descriptor.search.metadata?.terms || {}).flat()];
+const assets = [...([4, 6, 8, 10, 12].includes(catalog.reader.version) ? [catalog.reader.index] : []), ...lookupAssets, manifest.catalog, ...manifest.chunks, ...descriptor.browse, ...descriptor.details, ...Object.values(descriptor.search.terms).flat(), ...Object.values(descriptor.search.titles).flat(), ...(descriptor.search.vocabulary || []), ...(descriptor.ranking?.parts || []), ...(authors ? [descriptor.search.authors.index, ...Object.values(authors.terms).flat()] : []), ...Object.values(descriptor.search.metadata?.terms || {}).flat()];
 const allowed = new Set(["manifest.json", ...assets.map((entry) => entry.path)]);
 for(const entry of Object.values(descriptor.search.hints?.terms||{}).flat())allowed.add(entry.path);
-for(const value of Object.values(descriptor.search.direct||{}))for(const entries of Object.values(value))for(const entry of entries)allowed.add(entry.path);
+for(const value of Object.values(descriptor.search.direct||{})) {
+  if(Array.isArray(value))for(const entry of value)allowed.add(entry.path);
+  else for(const entries of Object.values(value))for(const entry of entries)allowed.add(entry.path);
+}
 const identities = new Map(), samples = new Map();
 let unicodeSample, translatedSample, translatedCount = 0;
 for (const entry of manifest.chunks) {

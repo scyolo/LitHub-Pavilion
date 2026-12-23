@@ -31,7 +31,7 @@ export async function buildPublicationOrder(directory) {
   if (!catalogName.test(manifest.catalog?.path)) throw new Error('Invalid snapshot catalog path');
   const catalogBytes = await readFile(new URL(manifest.catalog.path, directory));
   const catalog = JSON.parse(catalogBytes);
-  if (!catalog.overview || catalog.reader?.version !== 10) return null;
+  if (!catalog.overview || ![10, 12].includes(catalog.reader?.version)) return null;
 
   let readRanking = false;
   const store = createSnapshotStore({

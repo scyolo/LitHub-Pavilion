@@ -31,7 +31,7 @@ def reader_fields(directory, manifest):
 
 def load_reader_descriptor(directory, catalog):
     reader = catalog.get("reader", {})
-    if reader.get("version") not in (4, 6, 8, 10):
+    if reader.get("version") not in (4, 6, 8, 10, 12):
         return reader
     _, raw = read_compressed_asset(directory, reader["index"])
     return decode_reader_descriptor(raw, reader)
@@ -39,7 +39,7 @@ def load_reader_descriptor(directory, catalog):
 
 def decode_reader_descriptor(raw, reader):
     descriptor = json.loads(raw)
-    if reader.get('version')==10:
+    if reader.get('version') in (10, 12):
         from app.services.snapshot_descriptor import unpack_descriptor
         descriptor=unpack_descriptor(descriptor)
     if (set(reader) != {"version", "paper_count", "index"} or reader["index"].get("count") != reader["paper_count"]
@@ -82,7 +82,7 @@ def decode_author_descriptor(raw, pointer, paper_count):
 def reader_entries(catalog, directory=None, *, descriptor=None, author_descriptor=None, lookup_descriptors=None):
     reader = catalog.get("reader", {})
     detached = []
-    if reader.get("version") in (4, 6, 8, 10):
+    if reader.get("version") in (4, 6, 8, 10, 12):
         detached = [reader["index"]]
         if descriptor is None:
             if directory is None:
@@ -96,35 +96,73 @@ def reader_entries(catalog, directory=None, *, descriptor=None, author_descripto
     entries.extend(reader.get('search', {}).get('vocabulary', []))
     lookup = reader.get('search', {}).get('lookup')
     if lookup is not None:
-        from app.services.snapshot_descriptor import decode_lookup_descriptor
+        from app.services.snapshot_descriptor import decode_lookup_descriptor, decode_lookup_v2_descriptor
 
-        if (not isinstance(lookup, dict) or set(lookup) != {'version', 'bucket_chars', 'parts'}
-                or type(lookup['version']) is not int or lookup['version'] != 1
-                or type(lookup['bucket_chars']) is not int or lookup['bucket_chars'] != 1
-                or not isinstance(lookup['parts'], dict) or len(lookup['parts']) > 16):
-            raise ValueError('Invalid detached search lookup')
-        if lookup_descriptors is not None and set(lookup_descriptors) != set(lookup['parts']):
-            raise ValueError('Detached lookup descriptors do not match the reader')
-        for prefix, entry in lookup['parts'].items():
+        if isinstance(lookup, dict) and type(lookup.get('version')) is int and lookup.get('version') == 2:
+            if set(lookup) != {'version', 'index'}:
+                raise ValueError('Invalid detached search lookup')
+            entry = lookup['index']
             entries.append(entry)
             if lookup_descriptors is None:
                 if directory is None:
                     raise ValueError('Detached search lookup requires its verified directory')
                 _, raw = read_compressed_asset(directory, entry)
+                content = decode_lookup_v2_descriptor(raw, entry, reader['paper_count'])
             else:
-                raw = json.dumps(lookup_descriptors[prefix]).encode()
-            content = decode_lookup_descriptor(raw, prefix, entry, reader['paper_count'])
-            for section in ('terms', 'titles', 'metadata', 'hints'):
+                source = lookup_descriptors
+                if (isinstance(source, dict) and set(source) == {'version', 'terms', 'titles', 'direct'}
+                        and all(isinstance(source[k], dict) for k in ('terms', 'titles', 'direct'))):
+                    repacked = {
+                        'version': source['version'],
+                        **{
+                            section: {
+                                key: [
+                                    [part['sha256'], part['count']] if isinstance(part, dict) else part
+                                    for part in parts
+                                ]
+                                for key, parts in source[section].items()
+                            }
+                            for section in ('terms', 'titles', 'direct')
+                        },
+                    }
+                    raw = json.dumps(repacked).encode()
+                else:
+                    raw = json.dumps(source).encode()
+                content = decode_lookup_v2_descriptor(raw, entry, reader['paper_count'])
+            for section in ('terms', 'titles', 'direct'):
                 for parts in content[section].values():
                     entries.extend(parts)
-            for token in content.get('direct',{}).values():
-                for parts in token.values():entries.extend(parts)
+        else:
+            if (not isinstance(lookup, dict) or set(lookup) != {'version', 'bucket_chars', 'parts'}
+                    or type(lookup['version']) is not int or lookup['version'] != 1
+                    or type(lookup['bucket_chars']) is not int or lookup['bucket_chars'] != 1
+                    or not isinstance(lookup['parts'], dict) or len(lookup['parts']) > 16):
+                raise ValueError('Invalid detached search lookup')
+            if lookup_descriptors is not None and set(lookup_descriptors) != set(lookup['parts']):
+                raise ValueError('Detached lookup descriptors do not match the reader')
+            for prefix, entry in lookup['parts'].items():
+                entries.append(entry)
+                if lookup_descriptors is None:
+                    if directory is None:
+                        raise ValueError('Detached search lookup requires its verified directory')
+                    _, raw = read_compressed_asset(directory, entry)
+                else:
+                    raw = json.dumps(lookup_descriptors[prefix]).encode()
+                content = decode_lookup_descriptor(raw, prefix, entry, reader['paper_count'])
+                for section in ('terms', 'titles', 'metadata', 'hints'):
+                    for parts in content[section].values():
+                        entries.extend(parts)
+                for token in content.get('direct',{}).values():
+                    for parts in token.values():entries.extend(parts)
     for parts in reader.get('search', {}).get('metadata', {}).get('terms', {}).values():
         entries.extend(parts)
     for parts in reader.get('search', {}).get('hints', {}).get('terms', {}).values():
         entries.extend(parts)
     for token in reader.get('search',{}).get('direct',{}).values():
-        for parts in token.values():entries.extend(parts)
+        if isinstance(token, list):
+            entries.extend(token)
+        else:
+            for parts in token.values():entries.extend(parts)
     authors = reader.get('search', {}).get('authors')
     if authors is not None:
         if not isinstance(authors, dict) or 'index' not in authors:
@@ -178,7 +216,7 @@ def build_reader_assets(directory: Path, manifest: dict, *, write=True, version=
     from app.services.snapshot import MAX_FILE_BYTES, _atomic_write, _json_bytes, _load_entry
 
     directory = Path(directory)
-    if version not in range(1, 11):
+    if version not in range(1, 13):
         raise ValueError("Unsupported reader version")
     # Old published snapshots remain reproducible with their original card
     # projection. New exports include title_zh in every row, even when null.
@@ -276,19 +314,31 @@ def build_reader_assets(directory: Path, manifest: dict, *, write=True, version=
              'total': totals[scope], 'ids': [pid for _, pid in sorted(newest[scope], reverse=True)]}
             for scope in scopes
         ]
-    if version >= 5:
+    if version >= 11:
         from app.services.snapshot_ranking import build_ranking_assets
-        index["ranking"] = build_ranking_assets(directory, manifest, emit, version=2 if version >= 9 else 1)
-    if version >= 2:
         from app.services.snapshot_search import build_search_assets
-        index["search"] = build_search_assets(directory, manifest, emit, version=5 if version >= 9 else 4 if version >= 7 else 3 if version >= 5 else 2 if version >= 3 else 1,
-                                             **({'ranking': index['ranking']} if version >= 9 else {}))
+
+        doc_lengths = {}
+        index["search"] = build_search_assets(directory, manifest, emit, version=6, doc_lengths_out=doc_lengths)
+        index["ranking"] = build_ranking_assets(directory, manifest, emit, version=3, doc_lengths=doc_lengths)
+    else:
+        if version >= 5:
+            from app.services.snapshot_ranking import build_ranking_assets
+            index["ranking"] = build_ranking_assets(directory, manifest, emit, version=2 if version >= 9 else 1)
+        if version >= 2:
+            from app.services.snapshot_search import build_search_assets
+            index["search"] = build_search_assets(directory, manifest, emit, version=5 if version >= 9 else 4 if version >= 7 else 3 if version >= 5 else 2 if version >= 3 else 1,
+                                                 **({'ranking': index['ranking']} if version >= 9 else {}))
     if version >= 7:
         from app.services.snapshot_authors import build_author_assets
         index["search"]["authors"] = build_author_assets(directory, manifest, emit)
-    if version in (4, 6, 8, 10):
+    if version in (4, 6, 8, 10, 12):
         index["version"] = version - 1
-        if version==10:
+        if version == 12:
+            from app.services.snapshot_descriptor import pack_descriptor, detach_search_lookup
+            index = detach_search_lookup(index, manifest, emit)
+            content = _json_bytes(pack_descriptor(index))
+        elif version == 10:
             from app.services.snapshot_descriptor import pack_descriptor, detach_search_lookup
             from app.services.snapshot_direct_tokens import direct_token_assets
             index['search']['direct']=direct_token_assets(directory,index['search'],emit)
@@ -305,7 +355,7 @@ def ensure_snapshot_reader(directory: Path, manifest: dict) -> dict:
     from app.services.snapshot import _json_bytes, _load_entry, _write_content, manifest_revision
 
     catalog, _ = _load_entry(directory, manifest["catalog"], "catalog")
-    catalog["reader"] = build_reader_assets(directory, manifest, version=10, publication_catalog=catalog)
+    catalog["reader"] = build_reader_assets(directory, manifest, version=12, publication_catalog=catalog)
     upgraded = {**manifest, "catalog": _write_content(directory, "catalog", _json_bytes(catalog))}
     upgraded["revision"] = manifest_revision(upgraded)
     return upgraded

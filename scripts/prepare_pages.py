@@ -88,7 +88,7 @@ def prepare_snapshot(source: Path, target: Path, *, expected_revision: str = "",
     catalog = catalogs[manifest["revision"]]
     upgraded = manifest if "overview" in catalog else ensure_snapshot_overview(target, manifest)
     from app.services.snapshot_reader import ensure_snapshot_reader
-    if (catalog.get("reader", {}).get("version") != 10
+    if (catalog.get("reader", {}).get("version") != 12
             or load_reader_descriptor(source, catalog).get("browse_chunk_size") != 128):
         upgraded = ensure_snapshot_reader(target, upgraded)
     if upgraded["catalog"] != manifest["catalog"]:

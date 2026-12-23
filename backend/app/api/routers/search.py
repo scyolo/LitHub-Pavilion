@@ -1,6 +1,7 @@
 """FTS5 英文全文检索：参数绑定、有限词数、共享 scope 和稳定排序。"""
+import heapq
 import re
-from typing import Literal
+from typing import Literal, NamedTuple
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import Float, Integer, and_, bindparam, func, literal, or_, select, text, union_all
@@ -12,6 +13,7 @@ from app.api.serializers import authors_for, directions_for, paper_card
 from app.models import Author, Direction, Paper, PaperAuthor, PaperDirection
 from app.cleaning import normalize_title
 from app.services.fuzzy_terms import expand_tokens, title_vocabulary
+from app.services import publication_admission
 from app.services.search_tokens import stemmer
 from app.services.query_aliases import keyword_query, query_topic
 from app.services.research_query import (
@@ -28,6 +30,235 @@ _CJK_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\U00020000-\U0003
 
 
 MAX_TITLE_QUERY = 2000
+_FAST_PATH_MIN_PAPERS = 10000
+_DEFAULT_ELIGIBLE_METADATA = publication_admission._eligible_metadata
+_UNFILTERED = PaperFilters()
+
+
+class _EligibilitySnapshot(NamedTuple):
+    data_version: int
+    total_changes: int
+    ineligible: frozenset[int]
+
+
+def _connection_ineligible_ids(db) -> frozenset[int] | None:
+    """Connection-scoped ineligible paper IDs bound to SQLite data_version."""
+    if db.bind.dialect.name != "sqlite":
+        return None
+    if publication_admission._eligible_metadata is not _DEFAULT_ELIGIBLE_METADATA:
+        return None
+    if db.autoflush:
+        db.flush()
+    connection = db.connection()
+    driver = connection.connection.driver_connection
+    if driver.in_transaction:
+        return None
+    data_version, total_papers = connection.exec_driver_sql(
+        "SELECT (SELECT data_version FROM pragma_data_version), (SELECT count(*) FROM papers)"
+    ).one()
+    cached: _EligibilitySnapshot | None = connection.info.get("search_ineligible_snapshot")
+    if (cached is not None
+            and cached.data_version == data_version
+            and cached.total_changes == driver.total_changes):
+        return cached.ineligible
+    if total_papers < _FAST_PATH_MIN_PAPERS:
+        return None
+    eligible_fn = publication_admission._eligible_metadata
+    ineligible = set()
+    cursor = driver.execute(
+        "SELECT p.id, p.venue_confirmed, p.ccf_level, v.ccf_level, v.type, "
+        "p.title, p.doi, p.publisher_key, p.dblp_key, v.dblp_stream "
+        "FROM papers p LEFT JOIN venues v ON v.id = p.venue_id"
+    )
+    for pid, confirmed, p_level, v_level, v_type, title, doi, pub_key, dblp_key, stream in cursor:
+        if (confirmed != 1
+                or p_level not in ("A", "B")
+                or v_level not in ("A", "B")
+                or v_type not in ("conf", "journal")
+                or p_level != v_level
+                or not eligible_fn(title, doi, pub_key, dblp_key, stream)):
+            ineligible.add(pid)
+    frozen = frozenset(ineligible)
+    if not driver.in_transaction:
+        connection.info["search_ineligible_snapshot"] = _EligibilitySnapshot(
+            data_version=data_version,
+            total_changes=driver.total_changes,
+            ineligible=frozen,
+        )
+    return frozen
+
+
+def _fetch_title_norms(driver, ids: set[int]) -> dict[int, str]:
+    if not ids:
+        return {}
+    result = {}
+    ordered = sorted(ids)
+    for start in range(0, len(ordered), 900):
+        chunk = ordered[start:start + 900]
+        placeholders = ",".join("?" * len(chunk))
+        for pid, title_norm in driver.execute(
+            f"SELECT id, title_norm FROM papers WHERE id IN ({placeholders})", chunk
+        ):
+            result[pid] = title_norm or ""
+    return result
+
+
+def _fast_unfiltered_relevance(db, q, match_expr, page, size, *, research=False,
+                               research_groups=None, ineligible: frozenset[int]):
+    driver = db.connection().connection.driver_connection
+    offset = (page - 1) * size
+    needed = offset + size
+    if research and research_groups:
+        all_localized_only = all(
+            group["english"] is None and group["localized"] is not None for group in research_groups
+        )
+        if all_localized_only:
+            localized_all = " AND ".join(group["localized"] for group in research_groups)
+            eligible = [
+                (pid, score)
+                for pid, score in driver.execute(
+                    "SELECT rowid, bm25(paper_localized_fts) FROM paper_localized_fts "
+                    "WHERE paper_localized_fts MATCH ?",
+                    (localized_all,),
+                )
+                if pid not in ineligible
+            ]
+            total = len(eligible)
+            if offset >= total:
+                return total, [], {}
+            top = heapq.nsmallest(needed, eligible, key=lambda row: (row[1], -row[0]))[offset:]
+            return total, [row[0] for row in top], {row[0]: row[1] for row in top}
+        group_sets = []
+        for group in research_groups:
+            ids_set = set()
+            if group["english"] is not None:
+                ids_set.update(
+                    row[0] for row in driver.execute(
+                        "SELECT rowid FROM papers_fts WHERE papers_fts MATCH ?",
+                        (group["english"],),
+                    )
+                )
+            if group["localized"] is not None:
+                ids_set.update(
+                    row[0] for row in driver.execute(
+                        "SELECT rowid FROM paper_localized_fts WHERE paper_localized_fts MATCH ?",
+                        (group["localized"],),
+                    )
+                )
+            if not ids_set:
+                return 0, [], {}
+            group_sets.append(ids_set)
+        group_sets.sort(key=len)
+        matched = group_sets[0]
+        for other in group_sets[1:]:
+            matched &= other
+            if not matched:
+                return 0, [], {}
+        matched -= ineligible
+        total = len(matched)
+        if offset >= total:
+            return total, [], {}
+        if match_expr is not None:
+            bm25_map = dict(
+                driver.execute(
+                    "SELECT rowid, bm25(papers_fts, 8.0, 1.0) FROM papers_fts WHERE papers_fts MATCH ?",
+                    (match_expr,),
+                )
+            )
+            if all(group["english"] for group in research_groups):
+                title_hits = {
+                    row[0] for row in driver.execute(
+                        "SELECT rowid FROM papers_fts WHERE papers_fts MATCH ?",
+                        ("title : (" + match_expr + ")",),
+                    )
+                }
+            else:
+                title_hits = set()
+        else:
+            localized_match = " AND ".join(group["localized"] for group in research_groups)
+            bm25_map = dict(
+                driver.execute(
+                    "SELECT rowid, bm25(paper_localized_fts) FROM paper_localized_fts "
+                    "WHERE paper_localized_fts MATCH ?",
+                    (localized_match,),
+                )
+            )
+            title_hits = set()
+        top_ids = heapq.nsmallest(
+            needed,
+            matched,
+            key=lambda pid: (0 if pid in title_hits else 1, bm25_map.get(pid, 0.0), -pid),
+        )[offset:]
+        return total, top_ids, {pid: bm25_map.get(pid, 0.0) for pid in top_ids}
+
+    exact_title = normalize_title(q)
+    scores: dict[int, float | None] = {}
+    for pid, sc in driver.execute(
+        "SELECT rowid, bm25(papers_fts, 8.0, 1.0) FROM papers_fts WHERE papers_fts MATCH ?",
+        (match_expr,),
+    ):
+        if pid not in ineligible:
+            scores[pid] = sc
+    title_fts_ids = {
+        row[0] for row in driver.execute(
+            "SELECT rowid FROM paper_titles_fts WHERE paper_titles_fts MATCH ?",
+            (match_expr,),
+        )
+        if row[0] not in ineligible
+    }
+    for pid in title_fts_ids:
+        scores.setdefault(pid, None)
+    exact_ids = {
+        row[0] for row in driver.execute(
+            "SELECT id FROM papers WHERE title_norm = ?",
+            (exact_title,),
+        )
+        if row[0] not in ineligible
+    }
+    for pid in exact_ids:
+        scores.setdefault(pid, None)
+    total = len(scores)
+    if offset >= total:
+        return total, [], {}
+    title_phrase = 'title : "' + ' '.join(_TOKEN_RE.findall(exact_title)) + '"'
+    title_phrase_ids = {
+        row[0] for row in driver.execute(
+            "SELECT rowid FROM papers_fts WHERE papers_fts MATCH ?",
+            (title_phrase,),
+        )
+    }
+    single_literal = match_expr == '"' + exact_title + '"'
+    if single_literal:
+        title_terms_ids = title_phrase_ids
+    else:
+        title_terms_ids = {
+            row[0] for row in driver.execute(
+                "SELECT rowid FROM papers_fts WHERE papers_fts MATCH ?",
+                ('title : (' + match_expr + ')',),
+            )
+        }
+    needle = " " + exact_title + " "
+    norm_phrase_ids = set()
+    extra_norm_candidates = title_fts_ids - exact_ids - title_phrase_ids
+    if extra_norm_candidates:
+        for pid, norm in _fetch_title_norms(driver, extra_norm_candidates).items():
+            if needle in (" " + norm + " "):
+                norm_phrase_ids.add(pid)
+
+    def rank_key(item):
+        pid, sc = item
+        if pid in exact_ids:
+            prio = 0
+        elif pid in norm_phrase_ids or pid in title_phrase_ids:
+            prio = 1
+        elif pid in title_fts_ids or (not single_literal and pid in title_terms_ids):
+            prio = 2
+        else:
+            prio = 3
+        return (prio, 0 if sc is None else 1, 0.0 if sc is None else sc, -pid)
+
+    top = heapq.nsmallest(needed, scores.items(), key=rank_key)[offset:]
+    return total, [pid for pid, _ in top], dict(top)
 
 
 def _build_match_expr(q: str, *, exact_title=False) -> str | None:
@@ -68,14 +299,14 @@ def search_predicate(q: str, match_expr: str | None, *, exact_chinese=False):
 
 
 def _localized_exact_predicate(q: str):
-    """Use one localized FTS posting to bound normalized-title verification."""
+    """Use localized FTS postings to bound normalized-title verification."""
     tokens = localized_tokens(q)
     if not tokens:
         return False
-    # Any indexed token in an exact title is a safe candidate filter. Pick the
-    # longest to keep common CJK bigrams and short ASCII fragments bounded.
-    token = max(tokens, key=len)
-    expression = '"' + token.replace('"', '""') + '"'
+    # Every indexed token in an exact title must appear in the document.
+    # Bounding to the 16 longest tokens keeps long titles fast and safe.
+    selected = sorted(dict.fromkeys(tokens), key=lambda value: (-len(value), value))[:16]
+    expression = " AND ".join('"' + token.replace('"', '""') + '"' for token in selected)
     candidates = text(
         "SELECT rowid FROM paper_localized_fts WHERE paper_localized_fts MATCH :localized_exact"
     ).bindparams(bindparam("localized_exact", value=expression)).columns(rowid=Integer)
@@ -112,15 +343,36 @@ def _filter_localized_research_ids(db, candidate_ids: set[int], groups: list[dic
 
 def _search_page(db, filters, q, match_expr, sort, page, size, *, research=False,
                  research_groups=None, exact_chinese=False):
+    if filters == _UNFILTERED and sort == "relevance" and (
+        (research and research_groups) or (not research and match_expr is not None)
+    ):
+        ineligible = _connection_ineligible_ids(db)
+        if ineligible is not None:
+            return _fast_unfiltered_relevance(
+                db, q, match_expr, page, size,
+                research=research, research_groups=research_groups, ineligible=ineligible,
+            )
     scoped = paper_query(db, filters)
     fast_research_english_only = False
+    fast_research_localized_only = False
     if research:
         groups = research_groups or []
         if not groups:
             raise bad_request("研究方向检索词为空")
+        all_localized_only = all(group["english"] is None and group["localized"] is not None for group in groups)
         localized_only = [group["localized"] for group in groups if group["english"] is None and group["localized"] is not None]
         use_cte = False
-        if localized_only:
+        if all_localized_only:
+            fast_research_localized_only = True
+            localized_all = " AND ".join(group["localized"] for group in groups)
+            if sort != "relevance":
+                localized_fts = text(
+                    "SELECT rowid AS paper_id FROM paper_localized_fts WHERE paper_localized_fts MATCH :localized_q"
+                ).columns(paper_id=Integer)
+                query = scoped.filter(Paper.id.in_(localized_fts)).params(localized_q=localized_all)
+            else:
+                query = scoped
+        elif localized_only:
             loc_expr = " AND ".join(localized_only)
             loc_ids = {
                 row[0] for row in db.execute(
@@ -204,7 +456,11 @@ def _search_page(db, filters, q, match_expr, sort, page, size, *, research=False
                 FROM paper_localized_fts WHERE paper_localized_fts MATCH :localized_q''')\
                 .columns(paper_id=Integer, score=Float).subquery('hits')
             localized_match = " AND ".join(group["localized"] for group in research_groups)
-            query = query.outerjoin(hits, hits.c.paper_id == Paper.id).params(localized_q=localized_match)
+            if fast_research_localized_only:
+                query = scoped.join(hits, hits.c.paper_id == Paper.id).params(localized_q=localized_match)
+                candidates = query
+            else:
+                query = query.outerjoin(hits, hits.c.paper_id == Paper.id).params(localized_q=localized_match)
         score = func.coalesce(hits.c.score, 0.0).label('score')
         order = (score.asc(), Paper.id.desc())
         if match_expr and all(group['english'] for group in research_groups):

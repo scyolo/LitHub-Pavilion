@@ -290,7 +290,7 @@ def test_legacy_reader_packing_still_upgrades_without_changing_source(
     before = {path.name: path.read_bytes() for path in source.iterdir()}
     upgraded = MODULE.prepare_snapshot(source, target)
     deployed = json.loads((target / upgraded["catalog"]["path"]).read_bytes())
-    assert deployed["reader"]["version"] == 10
+    assert deployed["reader"]["version"] == 12
     assert load_reader_descriptor(target, deployed)["browse_chunk_size"] == 128
     assert upgraded["paper_count"] == manifest["paper_count"]
     assert upgraded["generated_at"] == manifest["generated_at"]
